@@ -16,7 +16,7 @@ final class TempoUITests: XCTestCase {
         let app = launch()
         XCTAssertTrue(app.buttons["create-routine"].waitForExistence(timeout: 5))
         capture(app, name: "01-library")
-        app.buttons["routine-Everyday energy"].tap()
+        openRoutine(app, named: "Everyday energy")
         XCTAssertTrue(app.buttons["start-routine"].waitForExistence(timeout: 3))
         capture(app, name: "02-routine")
         app.buttons["start-routine"].tap()
@@ -63,8 +63,8 @@ final class TempoUITests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-preserve-routines"]
         app.launch()
         XCTAssertTrue(app.buttons["routine-Evening reset"].waitForExistence(timeout: 3))
-        app.buttons["routine-Evening reset"].tap()
-        XCTAssertTrue(app.staticTexts["Stretch"].exists)
+        openRoutine(app, named: "Evening reset")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Stretch")).firstMatch.waitForExistence(timeout: 5))
         app.buttons["Routine options"].tap()
         app.buttons["Edit routine"].tap()
         app.textFields["routine-name"].tap()
@@ -120,7 +120,7 @@ final class TempoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-ui-testing", "-preserve-routines"]
         app.launch()
-        app.buttons["routine-My intervals"].tap()
+        openRoutine(app, named: "My intervals")
         app.buttons["Routine options"].tap()
         app.buttons["Edit routine"].tap()
         // Existing routines seed defaults from their saved exercise and rest steps.
@@ -143,13 +143,13 @@ final class TempoUITests: XCTestCase {
         app.textFields["routine-name"].tap()
         app.textFields["routine-name"].typeText("Yoga flow\n")
         app.buttons["choose-routine-icon"].tap()
-        XCTAssertTrue(app.buttons["icon-yoga"].waitForExistence(timeout: 3))
+        XCTAssertTrue(findIcon(app, id: "yoga", title: "Yoga").exists)
         capture(app, name: "icon-picker")
         app.buttons["icon-yoga"].tap()
         app.buttons["add-exercise"].tap()
         XCTAssertTrue(app.buttons["choose-exercise-icon"].waitForExistence(timeout: 3))
         app.buttons["choose-exercise-icon"].tap()
-        app.buttons["icon-core"].tap()
+        findIcon(app, id: "core", title: "Core").tap()
         app.textFields["step-name"].tap()
         app.textFields["step-name"].typeText("Plank")
         app.buttons["save-step"].tap()
@@ -157,57 +157,96 @@ final class TempoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-ui-testing", "-preserve-routines"]
         app.launch()
-        app.buttons["routine-Yoga flow"].tap()
+        openRoutine(app, named: "Yoga flow")
         XCTAssertTrue(app.images["Yoga routine icon"].exists)
         XCTAssertTrue(app.images["Core exercise icon"].exists)
         capture(app, name: "custom-routine-icons")
         app.buttons["Routine options"].tap()
         app.buttons["Edit routine"].tap()
         app.buttons["choose-routine-icon"].tap()
-        XCTAssertTrue(app.buttons["icon-yoga"].isSelected)
-        app.buttons["icon-running"].tap()
+        XCTAssertTrue(findIcon(app, id: "yoga", title: "Yoga").isSelected)
+        findIcon(app, id: "running", title: "Running").tap()
         app.buttons["save-routine"].tap()
         XCTAssertTrue(app.images["Running routine icon"].exists)
     }
 
     @MainActor
-    func testPreparationAndLandscapeWorkout() {
+    private func assertOrientation(_ app: XCUIApplication, landscape: Bool) {
+        let oriented = NSPredicate { _, _ in
+            landscape ? app.frame.width > app.frame.height : app.frame.width < app.frame.height
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: oriented, object: app)], timeout: 5), .completed)
+    }
+
+    @MainActor
+    func testPreparationAndWorkoutInBothOrientations() {
         let app = launch()
-        app.buttons["routine-Everyday energy"].tap()
+        defer { XCUIDevice.shared.orientation = .portrait }
+        openRoutine(app, named: "Everyday energy")
         let startedAt = Date()
         app.buttons["start-routine"].tap()
         XCTAssertTrue(app.staticTexts["preparation-countdown"].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["current-step"].exists)
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        capture(app, name: "landscape-preparation")
+        assertOrientation(app, landscape: false)
+        capture(app, name: "workout-portrait-preparation")
         XCTAssertTrue(app.staticTexts["current-step"].waitForExistence(timeout: 10))
         XCTAssertGreaterThanOrEqual(Date().timeIntervalSince(startedAt), 5.5)
         XCTAssertEqual(app.staticTexts["current-step"].label, "Jumping jacks")
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
-        capture(app, name: "landscape-exercise")
+        XCTAssertTrue(app.buttons["pause-resume"].isHittable)
+        XCTAssertTrue(app.buttons["skip-step"].isHittable)
+        app.buttons["pause-resume"].tap()
+        let pausedTime = app.staticTexts["countdown"].label
+        capture(app, name: "workout-portrait-exercise")
+
+        for orientation in [UIDeviceOrientation.landscapeLeft, .landscapeRight, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            assertOrientation(app, landscape: orientation != .portrait)
+            XCTAssertEqual(app.staticTexts["countdown"].label, pausedTime)
+            XCTAssertEqual(app.staticTexts["current-step"].label, "Jumping jacks")
+            XCTAssertTrue(app.buttons["Resume"].exists)
+            XCTAssertTrue(app.buttons["pause-resume"].isHittable)
+            XCTAssertTrue(app.buttons["skip-step"].isHittable)
+            if orientation == .landscapeLeft { capture(app, name: "workout-landscape-exercise") }
+        }
+        app.buttons["pause-resume"].tap()
+        XCUIDevice.shared.orientation = .landscapeRight
+        assertOrientation(app, landscape: true)
+        XCTAssertTrue(app.buttons["Pause"].exists)
+        XCTAssertFalse(app.staticTexts["preparation-countdown"].exists)
+        XCTAssertNotEqual(app.staticTexts["countdown"].label, pausedTime)
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        assertOrientation(app, landscape: true)
+        XCTAssertTrue(app.buttons["Pause"].exists)
         XCUIDevice.shared.orientation = .portrait
-        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        assertOrientation(app, landscape: false)
         app.buttons["pause-resume"].tap()
         app.buttons["skip-step"].tap()
         XCTAssertEqual(app.staticTexts["current-step"].label, "Catch your breath")
-        capture(app, name: "landscape-rest")
+        capture(app, name: "workout-portrait-rest")
         for _ in 0..<6 { app.buttons["skip-step"].tap() }
         XCTAssertTrue(app.staticTexts["You showed up."].waitForExistence(timeout: 3))
-        capture(app, name: "landscape-completion")
+        XCTAssertTrue(app.buttons["finish-workout"].isHittable)
+        XCTAssertTrue(app.buttons["restart-workout"].isHittable)
+        capture(app, name: "workout-portrait-completion")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        assertOrientation(app, landscape: true)
+        capture(app, name: "workout-landscape-completion")
         app.buttons["restart-workout"].tap()
         XCTAssertTrue(app.staticTexts["preparation-countdown"].waitForExistence(timeout: 3))
+        assertOrientation(app, landscape: true)
         app.buttons["pause-resume"].tap()
         XCTAssertTrue(app.buttons["Resume"].exists)
         app.buttons["Close workout"].tap()
         app.buttons["End workout"].tap()
         XCTAssertTrue(app.buttons["start-routine"].waitForExistence(timeout: 3))
-        XCTAssertLessThan(app.frame.width, app.frame.height)
+        assertOrientation(app, landscape: false)
     }
 
     @MainActor
     func testPauseSkipRestCompleteAndRestart() {
         let app = launch()
-        app.buttons["routine-Everyday energy"].tap()
+        openRoutine(app, named: "Everyday energy")
         app.buttons["start-routine"].tap()
         XCTAssertTrue(app.staticTexts["current-step"].waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["current-step"].label, "Jumping jacks")
@@ -243,7 +282,7 @@ final class TempoUITests: XCTestCase {
         addStep(app, name: nil, rest: true, seconds: "3 sec")
         addStep(app, name: "Stretch", rest: false, seconds: "3 sec")
         app.buttons["save-routine"].tap()
-        app.buttons["routine-Quick check"].tap()
+        openRoutine(app, named: "Quick check")
         app.buttons["start-routine"].tap()
         let restAppears = NSPredicate(format: "label == %@", "Rest")
         expectation(for: restAppears, evaluatedWith: app.staticTexts["current-step"])
@@ -256,7 +295,7 @@ final class TempoUITests: XCTestCase {
     @MainActor
     func testBackgroundingContinuesWorkout() {
         let app = launch()
-        app.buttons["routine-Everyday energy"].tap()
+        openRoutine(app, named: "Everyday energy")
         app.buttons["start-routine"].tap()
         XCTAssertTrue(app.buttons["pause-resume"].waitForExistence(timeout: 3))
         if app.buttons["skip-preparation"].exists { app.buttons["skip-preparation"].tap() }
@@ -281,7 +320,7 @@ final class TempoUITests: XCTestCase {
         addStep(app, name: nil, rest: true, seconds: "3 sec")
         app.buttons["save-routine"].tap()
         app.swipeUp()
-        app.buttons["routine-History check"].tap()
+        openRoutine(app, named: "History check")
         XCTAssertTrue(app.buttons["start-routine"].waitForExistence(timeout: 5))
         app.buttons["start-routine"].tap()
         XCTAssertTrue(app.buttons["skip-preparation"].waitForExistence(timeout: 5))
@@ -322,19 +361,48 @@ final class TempoUITests: XCTestCase {
         app.terminate()
         app.launchArguments = ["-ui-testing", "-preserve-routines"]
         app.launch()
-        app.buttons["routine-Everyday energy"].tap()
+        openRoutine(app, named: "Everyday energy")
         app.buttons["start-routine"].tap()
         XCTAssertTrue(app.buttons["Turn spoken cues on"].waitForExistence(timeout: 5))
         app.buttons["skip-preparation"].tap()
         app.buttons["pause-resume"].tap()
         app.buttons["Close workout"].tap()
         app.buttons["End workout"].tap()
+        // Dismissal now follows the asynchronous final save. Force-terminate only
+        // after ending has completed, not midway through the saving overlay.
+        let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: app.buttons["start-routine"])
+        XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 5), .completed)
         app.terminate()
         app.launch()
+        XCTAssertTrue(app.buttons["workout-history"].waitForExistence(timeout: 10))
         app.buttons["workout-history"].tap()
         XCTAssertTrue(app.staticTexts["Everyday energy"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ended early ·")).count, 1)
         capture(app, name: "partial-workout-history")
+    }
+
+    @MainActor
+    func testConsecutiveWorkoutsKeepAudioAndSaveBothRecords() {
+        let app = launch()
+        openRoutine(app, named: "Everyday energy")
+        for _ in 0..<2 {
+            app.buttons["start-routine"].tap()
+            XCTAssertTrue(app.buttons["skip-preparation"].waitForExistence(timeout: 30))
+            if app.buttons["Turn spoken cues off"].exists { app.buttons["Turn spoken cues off"].tap() }
+            app.buttons["skip-preparation"].tap()
+            app.buttons["pause-resume"].tap()
+            XCTAssertTrue(app.buttons["Resume"].exists)
+            XCTAssertFalse(app.staticTexts["Sound is unavailable. Visual cues and haptics are still on."].exists)
+            app.buttons["Close workout"].tap()
+            app.buttons["End workout"].tap()
+            let returned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: app.buttons["start-routine"])
+            XCTAssertEqual(XCTWaiter.wait(for: [returned], timeout: 5), .completed)
+        }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["workout-history"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@", "Everyday energy")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ended early ·")).count, 2)
+        capture(app, name: "consecutive-workout-history")
     }
 
     @MainActor
@@ -349,7 +417,7 @@ final class TempoUITests: XCTestCase {
         }
         XCTAssertTrue(app.staticTexts["Interval alerts enabled"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.buttons["routine-Everyday energy"].tap()
+        openRoutine(app, named: "Everyday energy")
         app.buttons["start-routine"].tap()
         XCTAssertTrue(app.buttons["pause-resume"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.buttons["Turn spoken cues off"].exists)

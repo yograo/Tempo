@@ -7,11 +7,11 @@ final class RoutinePersistenceTests: XCTestCase {
         for icon in ExerciseIcon.allCases {
             var routine = Routine.starter
             routine.selectedIcon = icon
-            routine.steps[0].selectedIcon = .core
+            routine.steps[0].selectedIcon = icon
             let restored = try JSONDecoder().decode(Routine.self, from: JSONEncoder().encode(routine))
             XCTAssertEqual(restored, routine)
             XCTAssertEqual(restored.selectedIcon, icon)
-            XCTAssertEqual(restored.steps[0].selectedIcon, .core)
+            XCTAssertEqual(restored.steps[0].selectedIcon, icon)
             XCTAssertEqual(restored.steps[1].symbol, "wind")
         }
     }

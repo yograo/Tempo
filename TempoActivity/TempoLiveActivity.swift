@@ -13,8 +13,8 @@ struct TempoLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: TempoActivityAttributes.self) { context in
             HStack(spacing: 16) {
-                Image(systemName: context.attributes.symbol)
-                    .font(.system(size: 30)).foregroundStyle(lime)
+                ExerciseGlyph(symbol: context.attributes.symbol, assetName: context.attributes.iconAssetName, size: 30)
+                    .foregroundStyle(lime).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
                     Text("TEMPO").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(lime)
                     Text(context.attributes.routineName).font(.system(.headline, design: .rounded)).lineLimit(2)
@@ -33,7 +33,9 @@ struct TempoLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Tempo", systemImage: context.attributes.symbol).foregroundStyle(lime)
+                    Label { Text("Tempo") } icon: {
+                        ExerciseGlyph(symbol: context.attributes.symbol, assetName: context.attributes.iconAssetName, size: 24)
+                    }.foregroundStyle(lime)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     countdown(context.state).monospacedDigit()

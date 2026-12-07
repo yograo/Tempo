@@ -55,15 +55,70 @@ export class FeedbackStack extends Stack {
     }));
 
     const api = new apigateway.HttpApi(this, "Api", {
-      description: "Tempo public, write-only feature-request API",
+      description: "Tempo feature submissions and public challenge catalog",
       createDefaultStage: true,
-      // Native iOS clients don't need CORS. No public read routes or default route.
+      // Native iOS clients don't need CORS. Requests never have public read routes.
     });
     api.addRoutes({
       path: "/v1/feature-requests",
       methods: [apigateway.HttpMethod.POST],
       integration: new HttpLambdaIntegration("SubmitIntegration", submit),
     });
+    const challengeTable = new dynamodb.Table(this, "ChallengeCatalog", {
+      partitionKey: { name: "catalogKey", type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      maxReadRequestUnits: 25, maxWriteRequestUnits: 25,
+      encryption: dynamodb.TableEncryption.DEFAULT,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      deletionProtection: true, removalPolicy: RemovalPolicy.RETAIN,
+    });
+    const challenges = new lambda.Function(this, "Challenges", {
+      runtime: lambda.Runtime.NODEJS_24_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: "index.handler",
+      code: lambda.Code.fromAsset(fileURLToPath(new URL("../challenges-lambda/", import.meta.url))),
+      memorySize: 128,
+      timeout: Duration.seconds(5),
+      logGroup: new logs.LogGroup(this, "ChallengeLogs", {
+        retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY,
+      }),
+      environment: { CHALLENGES_TABLE_NAME: challengeTable.tableName },
+      description: "Reads only published challenge definitions. No access to drafts, requests, or user progress.",
+    });
+    challenges.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["dynamodb:GetItem"], resources: [challengeTable.tableArn],
+      conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["published"] } },
+    }));
+    api.addRoutes({
+      path: "/v1/challenges", methods: [apigateway.HttpMethod.GET],
+      integration: new HttpLambdaIntegration("ChallengesIntegration", challenges),
+    });
+    const reportingTable = (id: string, partition: string, sort?: string) => new dynamodb.Table(this, id, {
+      partitionKey: { name: partition, type: dynamodb.AttributeType.STRING },
+      ...(sort ? { sortKey: { name: sort, type: dynamodb.AttributeType.STRING } } : {}),
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST, maxReadRequestUnits: 25, maxWriteRequestUnits: 25,
+      encryption: dynamodb.TableEncryption.DEFAULT, pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      deletionProtection: true, removalPolicy: RemovalPolicy.RETAIN,
+    });
+    const eventsTable = reportingTable("ChallengeEvents", "enrollmentId", "eventKey");
+    const metricsTable = reportingTable("ChallengeMetrics", "challengeVersion");
+    const events = new lambda.Function(this, "ChallengeEventIngest", {
+      runtime: lambda.Runtime.NODEJS_24_X, architecture: lambda.Architecture.ARM_64, handler: "index.handler",
+      code: lambda.Code.fromAsset(fileURLToPath(new URL("../challenge-event-lambda/", import.meta.url))),
+      memorySize: 128, timeout: Duration.seconds(5),
+      logGroup: new logs.LogGroup(this, "ChallengeEventLogs", { retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY }),
+      environment: { CHALLENGE_EVENTS_TABLE_NAME: eventsTable.tableName, CHALLENGE_METRICS_TABLE_NAME: metricsTable.tableName },
+      description: "Deduplicates client-reported joins and milestones; atomically increments aggregate counters. No reads or deletes.",
+    });
+    events.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:PutItem", "dynamodb:ConditionCheckItem"], resources: [eventsTable.tableArn],
+      conditions: { StringEqualsIfExists: { "dynamodb:ReturnValues": "NONE" } } }));
+    events.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:UpdateItem"], resources: [metricsTable.tableArn],
+      conditions: { StringEqualsIfExists: { "dynamodb:ReturnValues": "NONE" } } }));
+    api.addRoutes({ path: "/v1/challenge-events", methods: [apigateway.HttpMethod.POST],
+      integration: new HttpLambdaIntegration("ChallengeEventIntegration", events) });
+    new CfnOutput(this, "ChallengeEventsUrl", { value: `${api.apiEndpoint}/v1/challenge-events` });
+    new CfnOutput(this, "ChallengeEventsTableName", { value: eventsTable.tableName });
+    new CfnOutput(this, "ChallengeMetricsTableName", { value: metricsTable.tableName });
     const stage = api.defaultStage!.node.defaultChild as apigateway.CfnStage;
     stage.defaultRouteSettings = { throttlingRateLimit: 1, throttlingBurstLimit: 5 };
 
@@ -90,6 +145,8 @@ export class FeedbackStack extends Stack {
     });
 
     new CfnOutput(this, "SubmissionUrl", { value: `${api.apiEndpoint}/v1/feature-requests` });
+    new CfnOutput(this, "ChallengesUrl", { value: `${api.apiEndpoint}/v1/challenges` });
+    new CfnOutput(this, "ChallengesTableName", { value: challengeTable.tableName });
     new CfnOutput(this, "ApiUrl", { value: api.apiEndpoint });
     new CfnOutput(this, "RequestsTableName", { value: table.tableName });
     new CfnOutput(this, "OwnerReaderPolicyArn", { value: reader.managedPolicyArn });

@@ -1,14 +1,19 @@
 import { createAuthorization, validateCallback, exchangeCode } from "/auth.js";
+import { createReportWorkspace } from "/reports.js";
+import { createChallengeWorkspace } from "/challenges.js";
 import { statuses, visibleRequests, mergePage, replyLink } from "/model.js";
 const $ = (id) => document.getElementById(id);
 const node = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
 const date = (value) => { const d = new Date(value); return Number.isNaN(d.getTime()) ? "Unknown date" : new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(d); };
 let config, token, expiresAt = 0, expiryTimer, items = [], cursor, selected, busy = false, hasLoaded = false, generation = 0;
+const challengeWorkspace = createChallengeWorkspace({ api, notice });
+const reportWorkspace = createReportWorkspace({ api, notice, catalogEnabled: () => !!config?.challengesEnabled });
 const transactionKey = "tempo.signin.transaction";
 const redirectUri = `${location.origin}/`;
 function notice(message, success = false) { $("notice").textContent = message; $("notice").className = `notice${success ? " success" : ""}`; $("notice").hidden = !message; }
 function clearSession(message = "") {
   generation++; clearTimeout(expiryTimer); token = undefined; expiresAt = 0; items = []; cursor = undefined; selected = undefined; hasLoaded = false; busy = false;
+  challengeWorkspace.clear(); reportWorkspace.clear(); $("workspace-nav").hidden = true;
   $("workspace").hidden = true; $("login").hidden = false; $("sign-out").hidden = true;
   $("search").value = ""; $("filter").value = "all";
   for (const id of ["request-list", "detail", "stats"]) $(id).replaceChildren();
@@ -22,7 +27,11 @@ async function api(path, options = {}) {
     const message = response.status === 403 ? "This account needs TempoOwners membership. Ask the account owner to configure access." : "Your session expired. Sign in again to continue.";
     clearSession(message); throw new Error(message);
   }
-  if (response.status === 409) throw new Error("This request changed elsewhere. Refresh to load the latest version before saving again.");
+  if (response.status === 409) throw new Error("This item changed elsewhere. Refresh to load the latest version before saving again.");
+  if (!response.ok && path.startsWith("/admin/challenge")) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(response.status === 429 ? "Too many requests. Wait a moment and try again." : typeof body.error === "string" ? body.error : "The challenge service is unavailable. Refresh to confirm the saved state before retrying.");
+  }
   if (!response.ok) throw new Error(response.status === 429 ? "Too many requests. Wait a moment and try again." : "Could not reach the request service. Please try again.");
   return response.json();
 }
@@ -95,7 +104,19 @@ async function load(reset = false) {
   } catch (error) { if (current === generation) notice(error.message); }
   finally { if (current === generation) { busy = false; render(); } }
 }
-async function showWorkspace() { $("login").hidden = true; $("workspace").hidden = false; $("sign-out").hidden = config.demo; $("demo-banner").hidden = !config.demo; await load(true); }
+async function showWorkspace() {
+  $("workspace-nav").hidden = !(config.challengesEnabled || config.reportingEnabled);
+  $("challenges-tab").hidden = !config.challengesEnabled; $("reports-tab").hidden = !config.reportingEnabled;
+  selectSection("requests"); $("login").hidden = true; $("sign-out").hidden = config.demo; $("demo-banner").hidden = !config.demo;
+  await load(true);
+}
+function selectSection(section) {
+  challengeWorkspace.hide(); reportWorkspace.hide(); $("workspace").hidden = section !== "requests"; notice("");
+  for (const name of ["requests", "challenges", "reports"]) $(`${name}-tab`).setAttribute("aria-pressed", String(name === section));
+  if (section === "challenges") challengeWorkspace.show();
+  if (section === "reports") reportWorkspace.show();
+}
+for (const name of ["requests", "challenges", "reports"]) $(`${name}-tab`).addEventListener("click", () => selectSection(name));
 $("search").addEventListener("input", render); $("filter").addEventListener("change", render);
 $("refresh").addEventListener("click", () => load(true)); $("load-more").addEventListener("click", () => load());
 $("sign-in").addEventListener("click", async () => {

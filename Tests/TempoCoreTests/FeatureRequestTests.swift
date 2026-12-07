@@ -76,6 +76,7 @@ final class FeatureRequestTests: XCTestCase {
         let file = FeatureRequestDraftFileStore(url: folder.appendingPathComponent("draft.json"))
         let sender = RecordingFeatureSender(failOnce: true)
         let composer = FeatureRequestComposer(sender: sender, storage: file)
+        await composer.load()
         composer.draft = draft(email: "Ada+tempo@EXAMPLE.test")
         composer.saveDraft()
         await composer.send()
@@ -84,6 +85,7 @@ final class FeatureRequestTests: XCTestCase {
         XCTAssertEqual(try file.load().pending, original)
         XCTAssertTrue(try file.url.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         let restored = FeatureRequestComposer(sender: sender, storage: file, appVersion: "2.0")
+        await restored.load()
         XCTAssertEqual(restored.draft.pending, original)
         await restored.send()
         XCTAssertTrue(restored.isSubmitted)
@@ -96,6 +98,7 @@ final class FeatureRequestTests: XCTestCase {
     func testNoNetworkRequestWhenSavingFails() async {
         let sender = RecordingFeatureSender()
         let composer = FeatureRequestComposer(sender: sender, storage: UnwritableFeatureDraftStore())
+        await composer.load()
         composer.draft = draft()
         await composer.send()
         let calls = await sender.submissions()
@@ -106,7 +109,7 @@ final class FeatureRequestTests: XCTestCase {
     }
 
     @MainActor
-    func testCorruptDraftIsPreservedUntilExplicitDiscard() throws {
+    func testCorruptDraftIsPreservedUntilExplicitDiscard() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -114,11 +117,12 @@ final class FeatureRequestTests: XCTestCase {
         let original = Data("broken saved request".utf8)
         try original.write(to: file.url)
         let composer = FeatureRequestComposer(sender: RecordingFeatureSender(), storage: file)
+        await composer.load()
         XCTAssertTrue(composer.cannotLoadDraft)
         composer.saveDraft()
         XCTAssertEqual(try Data(contentsOf: file.url), original)
         XCTAssertFalse(composer.canSend)
-        composer.discard()
+        await composer.discard()
         XCTAssertFalse(composer.cannotLoadDraft)
         XCTAssertTrue(composer.draft.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.url.path))
@@ -130,6 +134,7 @@ final class FeatureRequestTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let sender = RecordingFeatureSender()
         let composer = FeatureRequestComposer(sender: sender, storage: FeatureRequestDraftFileStore(url: folder.appendingPathComponent("draft.json")))
+        await composer.load()
         composer.draft = draft()
         async let first: Void = composer.send()
         async let second: Void = composer.send()

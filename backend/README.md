@@ -50,7 +50,7 @@ Unknown fields are rejected. The complete UTF-8 body must be at most 24 KiB; com
 
 Application errors have the shape `{"error":{"code":"invalid_request","message":"..."}}`. Gateway-generated errors, including throttling and unknown routes, can use AWS's `{"message":"..."}` shape. Clients should use the HTTP status rather than rely on one error shape.
 
-There are **no public GET, list, update, or delete routes**, no client login, and no API key to embed in the app. The public endpoint can be called by anyone; it does not attest that a submission came from an installed copy of Tempo. The reply email is stored privately with its request and is never echoed in the response or logged. No device IDs, IP addresses, or user-agent strings are stored with submissions. Users can still voluntarily put personal information in their free-text requests. Email ownership and deliverability are not verified; the address is for manual replies about that request, not a subscription. This API does not send email.
+Feature requests have **no public GET, list, update, or delete routes**, no client login, and no API key to embed in the app. The public endpoint can be called by anyone; it does not attest that a submission came from an installed copy of Tempo. The reply email is stored privately with its request and is never echoed in the response or logged. No device IDs, IP addresses, or user-agent strings are stored with submissions. Users can still voluntarily put personal information in their free-text requests. Email ownership and deliverability are not verified; the address is for manual replies about that request, not a subscription. This API does not send email.
 
 ## Build and test
 
@@ -123,6 +123,7 @@ The deployment outputs include:
 
 - `SubmissionUrl`: the URL for the iOS app's POST request.
 - `ApiUrl`: the API's base URL.
+- `ChallengesUrl`: the public challenge catalog URL, after deploying the challenge route.
 - `RequestsTableName`: the private DynamoDB table to review.
 - `OwnerReaderPolicyArn`: a read-only IAM policy that is **not attached automatically**.
 - `LambdaRoleArn`: the runtime role, for permission verification.
@@ -152,3 +153,11 @@ API access logging is disabled, and application logs contain no request bodies, 
 The API starts at **1 request/second with a burst of 5**. DynamoDB uses on-demand billing with maximum read/write throughput of 25 units/second, and Lambda has a five-second timeout. These are capacity controls, not a hard spending cap. Set an AWS Billing budget notification for your desired monthly amount before a public release; an AWS budget alerts rather than automatically stopping charges.
 
 DynamoDB point-in-time recovery and deletion protection are enabled. Stack deletion retains the table and its requests; retained storage/backups can continue to incur charges. Deleting stored user requests is an owner action in AWS, not a public API capability. Keep the table until you explicitly decide to remove its data.
+
+## Public challenge catalog
+
+The separate `GET /v1/challenges` route serves only the published challenge document from a separate catalog table. See [CHALLENGES.md](CHALLENGES.md) for its schema and how to create, preview, and publish plans from the owner dashboard after the initial deployment, without further deployments or app updates. It never returns feature requests or user progress. The shared API throttle also applies to catalog reads.
+
+## Challenge activity reports
+
+See [REPORTING.md](REPORTING.md) for `POST /v1/challenge-events`, atomic deduplication/counters, the owner-only Reports API, privacy, and rollout. Reporting uses separate retained event and aggregate tables. Keep `dashboardTable`, `challengeTable`, and `metricsTable` contexts on dashboard deployments; resolve them from actual public-stack outputs. New activity requires the updated app.

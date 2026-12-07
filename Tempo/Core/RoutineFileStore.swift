@@ -1,6 +1,6 @@
 import Foundation
 
-struct RoutineFileStore {
+struct RoutineFileStore: Sendable {
     let url: URL
 
     func load() throws -> [Routine]? {

@@ -11,7 +11,7 @@ import type { Construct } from "constructs";
 import { BOOTSTRAP_QUALIFIER, BOUNDARY_POLICY_NAME } from "./deployment-access.js";
 import { OWNER_GROUP } from "../src/admin.js";
 
-interface DashboardProps extends StackProps { tableName: string; stage: "dev" | "prod" }
+interface DashboardProps extends StackProps { tableName: string; challengeTableName?: string; metricsTableName?: string; stage: "dev" | "prod" }
 export class DashboardStack extends Stack {
   constructor(scope: Construct, id: string, props: DashboardProps) {
     super(scope, id, { ...props,
@@ -58,11 +58,36 @@ export class DashboardStack extends Stack {
     const integration = new HttpLambdaIntegration("AdminIntegration", admin);
     api.addRoutes({ path: "/admin/requests", methods: [apigateway.HttpMethod.GET], integration, authorizer, authorizationScopes: ["openid"] });
     api.addRoutes({ path: "/admin/requests/{requestId}", methods: [apigateway.HttpMethod.PATCH], integration, authorizer, authorizationScopes: ["openid"] });
+    if (props.challengeTableName) {
+      const challengeArn = this.formatArn({ service: "dynamodb", resource: "table", resourceName: props.challengeTableName });
+      const challengeAdmin = new lambda.Function(this, "ChallengeAdmin", {
+        ...functionProps("ChallengeAdmin", "challenge-admin-lambda"),
+        environment: { CHALLENGES_TABLE_NAME: props.challengeTableName },
+        description: "Owner-only challenge drafts and atomic catalog publishing. No access to feature requests.",
+      });
+      challengeAdmin.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:GetItem"], resources: [challengeArn],
+        conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["owner"] } } }));
+      challengeAdmin.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:PutItem"], resources: [challengeArn],
+        conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["owner", "published"] } } }));
+      const challengeIntegration = new HttpLambdaIntegration("ChallengeAdminIntegration", challengeAdmin);
+      api.addRoutes({ path: "/admin/challenges", methods: [apigateway.HttpMethod.GET], integration: challengeIntegration, authorizer, authorizationScopes: ["openid"] });
+      api.addRoutes({ path: "/admin/challenges/{challengeId}", methods: [apigateway.HttpMethod.PUT], integration: challengeIntegration, authorizer, authorizationScopes: ["openid"] });
+    }
+    if (props.metricsTableName) {
+      const reports = new lambda.Function(this, "ChallengeReports", { ...functionProps("ChallengeReports", "challenge-report-lambda"),
+        environment: { CHALLENGE_METRICS_TABLE_NAME: props.metricsTableName },
+        description: "Owner-only aggregate enrollment and milestone reports. No raw events or request access.",
+      });
+      reports.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:Scan"],
+        resources: [this.formatArn({ service: "dynamodb", resource: "table", resourceName: props.metricsTableName })] }));
+      api.addRoutes({ path: "/admin/challenge-reports", methods: [apigateway.HttpMethod.GET],
+        integration: new HttpLambdaIntegration("ChallengeReportsIntegration", reports), authorizer, authorizationScopes: ["openid"] });
+    }
     // Separate function with NO DynamoDB/Cognito permissions serves public assets.
     const site = new lambda.Function(this, "Website", { ...functionProps("Website", "site-lambda"),
-      environment: { AUTH_ORIGIN: domain.baseUrl(), CLIENT_ID: client.userPoolClientId }, description: "Static owner dashboard shell. No access to request data or user administration." });
+      environment: { AUTH_ORIGIN: domain.baseUrl(), CLIENT_ID: client.userPoolClientId, CHALLENGES_ENABLED: String(!!props.challengeTableName), REPORTING_ENABLED: String(!!props.metricsTableName) }, description: "Static owner dashboard shell. No access to request data or user administration." });
     const siteIntegration = new HttpLambdaIntegration("WebsiteIntegration", site);
-    for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/style.css", "/config.json"]) {
+    for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/style.css", "/config.json", "/exercise-icons.svg", "/icons/{icon}"]) {
       api.addRoutes({ path, methods: [apigateway.HttpMethod.GET], integration: siteIntegration });
     }
     new CfnOutput(this, "DashboardUrl", { value: `${api.apiEndpoint}/` });

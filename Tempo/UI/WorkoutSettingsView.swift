@@ -23,9 +23,14 @@ struct WorkoutSettingsView: View {
                 Text("Hear exercise names, durations, countdowns, and completion. Turn this off for tones only. You can mute all audio during a workout.")
             }
             Section {
+                NavigationLink { ChallengeReminderView() } label: { Label("Daily challenge reminder", systemImage: "bell") }
+            } header: { Text("Challenges") } footer: {
+                Text("Choose a daily reminder time for your joined challenges. Completed days keep their badges; missing a day is okay.")
+            }
+            Section {
                 Label("Lock Screen countdown", systemImage: "lock.rectangle")
                 Text("The overall workout countdown appears as a Live Activity when you start. Tap it to return to Tempo and pause or skip a step.")
-                    .font(.subheadline).foregroundStyle(TempoTheme.muted)
+                    .font(.footnote).foregroundStyle(TempoTheme.muted)
                 Button(authorization == .notDetermined ? "Enable interval alerts" : "Notification settings") {
                     if authorization == .notDetermined {
                         requesting = true
@@ -48,15 +53,15 @@ struct WorkoutSettingsView: View {
                 }
                 if let message { Text(message).font(.footnote) }
             } header: { Text("When your screen locks") } footer: {
-                Text("Enable alerts before starting a workout to hear spoken intervals on the Lock Screen. Alerts follow Focus, silent mode, and notification sound settings. If speech audio is unavailable, you’ll hear a tone. For long routines, Tempo schedules the next 63 interval alerts plus completion; reopen the app to refresh them. Live Activities can run for up to 8 hours.")
+                Text("Enable alerts before starting a workout to hear spoken intervals on the Lock Screen. Alerts follow Focus, silent mode, and notification sound settings. If speech audio is unavailable, you’ll hear a tone. For long routines, Tempo schedules up to 63 interval alerts plus completion, with fewer interval alerts when challenge reminders need space. Reopen the app to refresh them. Live Activities can run for up to 8 hours.")
             }
             Section {
                 Label("Saved on this device", systemImage: "iphone")
-                Text("Routines and workout history stay on your device. No account or network connection is required.")
-                    .font(.subheadline).foregroundStyle(TempoTheme.muted)
+                Text("Routines and workout history stay on your device. New challenge joins and earned milestones are reported using a random enrollment ID, without your name or email. Offline activity is sent when you reopen Tempo with a connection. No account is required.")
+                    .font(.footnote).foregroundStyle(TempoTheme.muted)
             }
         }
-        .scrollContentBackground(.hidden).tempoBackground().foregroundStyle(TempoTheme.ink)
+        .listSectionSpacing(16).scrollContentBackground(.hidden).tempoBackground().foregroundStyle(TempoTheme.ink)
         .navigationTitle("Workout settings").navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .task { await refresh() }

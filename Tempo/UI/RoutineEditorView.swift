@@ -6,6 +6,7 @@ struct RoutineEditorView: View {
     let isNew: Bool
     @Environment(\.dismiss) private var dismiss
     @State private var editingStep: RoutineStep?
+    @State private var saving = false
     @State private var showDiscard = false
     @State private var original: Routine?
     @State private var editMode: EditMode = .inactive
@@ -17,11 +18,11 @@ struct RoutineEditorView: View {
             List {
                 Section {
                     TextField("e.g. Morning movement", text: $routine.name)
-                        .font(.system(.title3, design: .rounded, weight: .semibold))
+                        .font(.system(.headline, design: .rounded, weight: .semibold))
                         .accessibilityLabel("Routine name").accessibilityIdentifier("routine-name")
                         .focused($routineNameFocused).submitLabel(.done)
                         .onSubmit { routineNameFocused = false }
-                        .padding(.vertical, 9)
+                        .padding(.vertical, 4)
                     NavigationLink {
                         ExerciseIconPicker(selection: $routine.selectedIcon)
                     } label: {
@@ -36,12 +37,14 @@ struct RoutineEditorView: View {
                             Text("Build your flow").font(.system(.headline, design: .rounded))
                             Text("Add an exercise, set its time, then add a rest wherever you need one.")
                                 .font(.subheadline).foregroundStyle(TempoTheme.muted)
-                        }.padding(.vertical, 20)
+                        }.padding(.vertical, 12)
                     }
                     ForEach(Array(routine.steps.enumerated()), id: \.element.id) { index, step in
                         Button { editingStep = step } label: {
                             StepRow(step: step, number: routine.steps.prefix(index + 1).filter { $0.kind == .exercise }.count)
+                                .contentShape(Rectangle())
                         }.buttonStyle(.plain)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                             .accessibilityLabel("Edit \(step.displayName), \(step.seconds) seconds")
                     }
                     .onDelete { routine.steps.remove(atOffsets: $0) }
@@ -60,12 +63,12 @@ struct RoutineEditorView: View {
                     Button {
                         routineNameFocused = false
                         editingStep = RoutineStep(kind: .exercise, name: "", seconds: defaultDuration(for: .exercise))
-                    } label: { Label("Add exercise", systemImage: "plus.circle.fill").fontWeight(.semibold).padding(.vertical, 6) }
+                    } label: { Label("Add exercise", systemImage: "plus.circle.fill").fontWeight(.semibold).padding(.vertical, 2) }
                         .accessibilityIdentifier("add-exercise")
                     Button {
                         routineNameFocused = false
                         editingStep = RoutineStep(kind: .rest, name: "Rest", seconds: defaultDuration(for: .rest))
-                    } label: { Label("Add rest interval", systemImage: "wind").fontWeight(.semibold).padding(.vertical, 6) }
+                    } label: { Label("Add rest interval", systemImage: "wind").fontWeight(.semibold).padding(.vertical, 2) }
                         .accessibilityIdentifier("add-rest")
                 }
                 if routine.exerciseCount == 0 {
@@ -73,7 +76,7 @@ struct RoutineEditorView: View {
                         .font(.footnote).foregroundStyle(TempoTheme.muted).listRowBackground(Color.clear)
                 }
             }
-            .scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tempoBackground()
+            .listSectionSpacing(16).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively).tempoBackground()
             .navigationTitle(isNew ? "New routine" : "Edit routine").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -88,13 +91,19 @@ struct RoutineEditorView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                PrimaryButton(title: "Save routine", symbol: "checkmark") { if store.save(routine) { dismiss() } }
-                    .disabled(!routine.isValid).opacity(routine.isValid ? 1 : 0.4)
+                PrimaryButton(title: saving ? "Saving…" : "Save routine", symbol: "checkmark") {
+                    saving = true
+                    Task {
+                        if await store.save(routine) { dismiss() }
+                        saving = false
+                    }
+                }
+                    .disabled(saving || !routine.isValid).opacity(routine.isValid ? 1 : 0.4)
                     .accessibilityIdentifier("save-routine")
-                    .padding(.horizontal, 24).padding(.vertical, 12).background(TempoTheme.paper)
+                    .padding(.horizontal, TempoTheme.pageInset).padding(.vertical, 8).background(TempoTheme.paper)
             }
             .sheet(item: $editingStep) { step in
-                StepEditorView(step: step) { updated in
+                StepEditorView(step: step, isNew: !routine.steps.contains(where: { $0.id == step.id })) { updated in
                     if let index = routine.steps.firstIndex(where: { $0.id == updated.id }) { routine.steps[index] = updated }
                     else { routine.steps.append(updated) }
                     rememberedDurations[updated.kind] = updated.seconds
@@ -108,7 +117,8 @@ struct RoutineEditorView: View {
             } message: { Text(store.errorMessage ?? "") }
             .onAppear { if original == nil { original = routine } }
             .environment(\.editMode, $editMode)
-            .interactiveDismissDisabled(routine != original)
+            .disabled(saving)
+            .interactiveDismissDisabled(saving || routine != original)
         }
     }
 
@@ -121,7 +131,9 @@ struct RoutineEditorView: View {
 
 private struct StepEditorView: View {
     @State var step: RoutineStep
+    let isNew: Bool
     let onSave: (RoutineStep) -> Void
+    @State private var hasChosenIcon = false
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
 
@@ -132,12 +144,19 @@ private struct StepEditorView: View {
                     TextField(step.kind == .rest ? "Rest" : "e.g. Jumping jacks", text: $step.name)
                         .accessibilityLabel("Step name").accessibilityIdentifier("step-name")
                         .focused($nameFocused)
+                        .onChange(of: step.name) { _, name in
+                            guard isNew, step.kind == .exercise, !hasChosenIcon else { return }
+                            step.icon = ExerciseIcon.suggested(forExerciseName: name)
+                        }
                     if step.kind == .exercise {
                         NavigationLink {
-                            ExerciseIconPicker(selection: $step.selectedIcon)
+                            ExerciseIconPicker(selection: Binding(get: { step.selectedIcon }, set: { icon in
+                                hasChosenIcon = true
+                                step.selectedIcon = icon
+                            }))
                         } label: {
                             IconChoiceRow(title: "Exercise icon", icon: step.selectedIcon)
-                        }.accessibilityIdentifier("choose-exercise-icon")
+                        }.accessibilityIdentifier("choose-exercise-icon").accessibilityValue(step.selectedIcon.title)
                     }
                 }
                 Section {
@@ -162,7 +181,7 @@ private struct StepEditorView: View {
                     }.padding(.vertical, 6)
                 } header: { Text("Duration") } footer: { Text("Choose between 1 second and 59 minutes, 59 seconds.") }
             }
-            .scrollContentBackground(.hidden).tempoBackground()
+            .listSectionSpacing(16).scrollContentBackground(.hidden).tempoBackground()
             .navigationTitle(step.kind == .rest ? "Rest interval" : "Exercise").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

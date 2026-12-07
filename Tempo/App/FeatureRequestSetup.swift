@@ -10,14 +10,14 @@ extension FeatureRequestComposer {
         #endif
         let directory = URL.applicationSupportDirectory.appendingPathComponent("Tempo", isDirectory: true)
         let store = FeatureRequestDraftFileStore(url: directory.appendingPathComponent(testing ? "feature-request-ui-test.json" : "feature-request-draft.json"))
-        if testing && !arguments.contains("-preserve-feature-request") { try? store.clear() }
+        let reset = testing && !arguments.contains("-preserve-feature-request")
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         #if DEBUG
         if testing {
-            return FeatureRequestComposer(sender: FeatureRequestUITestSender(failOnce: arguments.contains("-feature-request-fail-once")), storage: store, appVersion: version)
+            return FeatureRequestComposer(sender: FeatureRequestUITestSender(failOnce: arguments.contains("-feature-request-fail-once")), storage: store, appVersion: version, resetBeforeLoad: reset)
         }
         #endif
-        return FeatureRequestComposer(sender: FeatureRequestClient(), storage: store, appVersion: version)
+        return FeatureRequestComposer(sender: FeatureRequestClient(), storage: store, appVersion: version, resetBeforeLoad: reset)
     }
 }
 

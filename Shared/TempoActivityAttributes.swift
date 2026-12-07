@@ -1,8 +1,8 @@
 import ActivityKit
 import Foundation
 
-struct TempoActivityAttributes: ActivityAttributes {
-    struct ContentState: Codable, Hashable {
+struct TempoActivityAttributes: ActivityAttributes, Sendable {
+    struct ContentState: Codable, Hashable, Sendable {
         var endDate: Date
         var remainingSeconds: Int
         var isPaused: Bool
@@ -11,4 +11,6 @@ struct TempoActivityAttributes: ActivityAttributes {
     var workoutID: String
     var routineName: String
     var symbol: String
+    // Optional so Live Activities created by the previous build still decode.
+    var iconAssetName: String? = nil
 }

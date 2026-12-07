@@ -410,10 +410,19 @@ final class TempoUITests: XCTestCase {
         let app = launch()
         app.buttons["workout-settings"].tap()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        if !app.staticTexts["Interval alerts enabled"].exists {
-            app.buttons["enable-interval-alerts"].tap()
+        let alertSettings = app.buttons["enable-interval-alerts"]
+        for _ in 0..<5 {
+            if alertSettings.exists && alertSettings.isHittable { break }
+            app.swipeUp()
+        }
+        if alertSettings.label == "Enable interval alerts" {
+            alertSettings.tap()
             let allow = springboard.buttons["Allow"]
             if allow.waitForExistence(timeout: 3) { allow.tap() }
+        }
+        for _ in 0..<3 {
+            if app.staticTexts["Interval alerts enabled"].exists { break }
+            app.swipeUp()
         }
         XCTAssertTrue(app.staticTexts["Interval alerts enabled"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()

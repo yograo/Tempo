@@ -3,10 +3,13 @@ import UserNotifications
 
 struct WorkoutSettingsView: View {
     @AppStorage("spokenCuesEnabled") private var speechEnabled = true
+    @Environment(WorkoutStore.self) private var workouts
     @Environment(\.scenePhase) private var scenePhase
     @State private var authorization: UNAuthorizationStatus = .notDetermined
     @State private var requesting = false
     @State private var message: String?
+    @State private var savingInactivity = false
+    @State private var inactivityMessage: String?
 
     var body: some View {
         Form {
@@ -26,6 +29,21 @@ struct WorkoutSettingsView: View {
                 NavigationLink { ChallengeReminderView() } label: { Label("Daily challenge reminder", systemImage: "bell") }
             } header: { Text("Challenges") } footer: {
                 Text("Choose a daily reminder time for your joined challenges. Completed days keep their badges; missing a day is okay.")
+            }
+            Section {
+                Toggle("After 3 days away", isOn: Binding(get: { workouts.inactivityReminderEnabled }, set: { enabled in
+                    Task { await setInactivityReminder(enabled) }
+                }))
+                .disabled(savingInactivity || workouts.historyUnavailable)
+                .accessibilityIdentifier("inactivity-reminder-toggle")
+                if let inactivityMessage { Text(inactivityMessage).font(.footnote).foregroundStyle(.red) }
+                if authorization == .denied {
+                    Button("Open notification settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                }
+            } header: { Text("Inactivity reminder") } footer: {
+                Text("Get one reminder after three days without opening Tempo. Coming back resets the countdown. Notifications follow your device’s Focus and sound settings.")
             }
             Section {
                 Label("Lock Screen countdown", systemImage: "lock.rectangle")
@@ -69,4 +87,28 @@ struct WorkoutSettingsView: View {
     }
 
     private func refresh() async { authorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus }
+
+    private func setInactivityReminder(_ enabled: Bool) async {
+        guard !savingInactivity else { return }
+        savingInactivity = true; inactivityMessage = nil
+        defer { savingInactivity = false }
+        if enabled {
+            do {
+                guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
+                    await refresh()
+                    inactivityMessage = "Allow notifications in iOS Settings to receive reminders."
+                    return
+                }
+            } catch { inactivityMessage = "Notifications couldn’t be enabled. Try again."; return }
+        }
+        guard await workouts.setInactivityReminder(enabled: enabled) else {
+            inactivityMessage = workouts.errorMessage ?? "The reminder couldn’t be saved. Try again."
+            return
+        }
+        await workouts.alerts.flush()
+        if enabled && workouts.alerts.inactivityUnavailable {
+            inactivityMessage = "Your preference was saved, but the reminder couldn’t be scheduled. Try again."
+        }
+        await refresh()
+    }
 }

@@ -19,9 +19,6 @@ final class ChallengeUITests: XCTestCase {
         capture("challenge-catalog")
         app.buttons["catalog-wall-sit-30"].tap()
         XCTAssertTrue(app.buttons["join-challenge"].waitForExistence(timeout: 5))
-        let disclosure = app.staticTexts["challenge-reporting-disclosure"]
-        XCTAssertTrue(disclosure.exists)
-        if !disclosure.isHittable { app.swipeUp() }
         capture("challenge-preview")
         app.buttons["join-challenge"].tap()
         XCTAssertTrue(app.buttons["dismiss-challenge-reminder"].waitForExistence(timeout: 5))

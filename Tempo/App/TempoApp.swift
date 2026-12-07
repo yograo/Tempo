@@ -29,11 +29,15 @@ struct TempoApp: App {
                     async let history: Void = workouts.load()
                     async let draft: Void = featureRequests.load()
                     _ = await (routines, history, draft)
+                    await workouts.recordAppActivity()
                     workouts.refreshChallengeReminders()
                     workouts.setActivityForeground(scenePhase == .active)
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { workouts.refreshChallengeReminders(); workouts.setActivityForeground(true) }
+                    if phase == .active {
+                        workouts.refreshChallengeReminders(); workouts.setActivityForeground(true)
+                        Task { await workouts.recordAppActivity() }
+                    }
                     else if phase == .background {
                         workouts.setActivityForeground(false)
                         featureRequests.saveDraft()

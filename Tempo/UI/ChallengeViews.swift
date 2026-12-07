@@ -150,9 +150,6 @@ private struct ChallengePreviewView: View {
                 Label("\(challenge.days) calendar days · Starts today", systemImage: "calendar").font(.subheadline)
                 Text("Complete one workout each day. Missed days stay incomplete. Finish days \(challenge.badgeDays.sorted().map(String.init).joined(separator: ", ")) to earn badges.")
                     .font(.footnote).foregroundStyle(TempoTheme.muted)
-                Text("To improve challenges, Tempo reports joins and earned milestones using a random enrollment ID, without your name or email. Workout history stays on your device.")
-                    .font(.footnote).foregroundStyle(TempoTheme.muted)
-                    .accessibilityIdentifier("challenge-reporting-disclosure")
                 Text("Your daily targets").font(.system(.headline, design: .rounded, weight: .bold))
                 ChallengeDayGrid(challenge: challenge, enrollment: nil, now: Date())
                 if let message = workouts.errorMessage { Text(message).font(.footnote).foregroundStyle(.red) }

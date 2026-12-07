@@ -4,7 +4,7 @@ Tempo records new challenge enrollments and earned calendar-day badges, includin
 
 ## App behavior and privacy
 
-Only enrollments created by the updated app participate. Existing enrollments and their subsequent progress stay local; there is no historical backfill. Each join uses its existing random UUID v4, unique to that enrollment. Rejoining creates another enrollment and counts again. No name, email, install/device identifier, timezone, or full workout record is sent. The join screen and Workout settings disclose reporting.
+Only enrollments created by the updated app participate. Existing enrollments and their subsequent progress stay local; there is no historical backfill. Each join uses its existing random UUID v4, unique to that enrollment. Rejoining creates another enrollment and counts again. No name, email, install/device identifier, timezone, or full workout record is sent. Workout settings discloses reporting.
 
 Joining durably saves the enrollment and its event together in `Tempo/history.json`. Completing a full, unskipped challenge workout saves progress, history, and any newly earned milestone in that same atomic archive. Early-ended/skipped workouts and ordinary non-badge days produce no milestone event. Missed days remain incomplete and never block later calendar-day badges. Recovery reports the actual workout finish timestamp, not the relaunch time.
 

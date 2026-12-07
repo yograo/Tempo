@@ -10,7 +10,7 @@ final class WorkoutController: Identifiable {
     private(set) var soundEnabled = true
     private(set) var speechEnabled: Bool
     private(set) var pausedAutomatically = false
-    private(set) var audioUnavailable = false
+    var audioUnavailable: Bool { tones.unavailable }
     private(set) var preparingCues = false
     private(set) var lockScreenMessage = "The timer keeps running when your screen locks."
     private let tones = TonePlayer()
@@ -70,10 +70,10 @@ final class WorkoutController: Identifiable {
             attemptedPhrases.formUnion(phrases)
             files = await cueFiles.prepare(phrases)
         }
+        guard !Task.isCancelled, !stopped else { preparingCues = false; return }
+        await tones.prepare().value
         preparingCues = false
         guard !Task.isCancelled, !stopped else { return }
-        tones.prepare()
-        audioUnavailable = tones.unavailable
         if timeline.state == .ready {
             startedAt = Date()
             let events = timeline.start(now: now)
@@ -127,12 +127,16 @@ final class WorkoutController: Identifiable {
         // not used to keep the timer executing while iOS suspends the app.
         let task = WorkoutBackgroundSave()
         Task {
+            await store?.flush()
+            await tones.flush()
             await alerts.flush()
+            await liveActivity.flush()
             task.end()
         }
     }
 
     func returnToForeground() {
+        guard !stopped else { return }
         tick() // Catch up silently; never replay missed interval announcements.
         foreground = true
         if soundEnabled { tones.prepare() }
@@ -185,6 +189,11 @@ final class WorkoutController: Identifiable {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
+    func prepareToClose() async {
+        stop()
+        await store?.flush()
+    }
+
     func retrySave() { store?.retrySave() }
 
     private func handle(_ events: [WorkoutTimeline.Event]) {
@@ -199,7 +208,6 @@ final class WorkoutController: Identifiable {
                     }
                 } else {
                     tones.play(event)
-                    audioUnavailable = tones.unavailable
                 }
             }
             switch event {
@@ -226,9 +234,12 @@ final class WorkoutController: Identifiable {
         liveActivity.update(id: sessionID, timeline: timeline)
         Task {
             await alerts.flush()
+            await liveActivity.flush()
             var messages: [String] = []
             if alerts.unavailable { messages.append("Enable notifications in Settings for locked-screen interval alerts.") }
-            else if plan.truncated { messages.append("Lock Screen alerts cover the next 63 intervals and the finish. Reopen Tempo to refresh them.") }
+            else if plan.truncated || plan.cues.count > alerts.intervalLimit + 1 {
+                messages.append("Lock Screen alerts cover the next \(alerts.intervalLimit) intervals and the finish. Reopen Tempo to refresh them.")
+            }
             else { messages.append("The timer keeps running when your screen locks. Alerts follow Focus and notification settings.") }
             if liveActivity.unavailable { messages.append("The Lock Screen countdown is unavailable. Check Live Activities in Settings.") }
             lockScreenMessage = messages.joined(separator: " ")
@@ -268,7 +279,7 @@ final class WorkoutController: Identifiable {
         store?.finish(WorkoutRecord(id: sessionID, routineID: timeline.routine.id, routineName: timeline.routine.name,
             icon: timeline.routine.selectedIcon, startedAt: startedAt, endedAt: max(startedAt, Date().addingTimeInterval(-overrun)),
             activeSeconds: timeline.elapsedSeconds, skippedSteps: timeline.skippedSteps,
-            outcome: endedEarly ? .endedEarly : .finished))
+            outcome: endedEarly ? .endedEarly : .finished, challengeWorkout: timeline.routine.challengeWorkout))
         alerts.clear()
         liveActivity.update(id: sessionID, timeline: timeline)
     }
@@ -278,11 +289,11 @@ final class WorkoutController: Identifiable {
 }
 
 @MainActor
-private final class WorkoutBackgroundSave {
+final class WorkoutBackgroundSave {
     private var identifier: UIBackgroundTaskIdentifier = .invalid
 
     init() {
-        identifier = UIApplication.shared.beginBackgroundTask(withName: "Save workout alerts") { [weak self] in self?.end() }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Save Tempo data and alerts") { [weak self] in self?.end() }
     }
 
     func end() {

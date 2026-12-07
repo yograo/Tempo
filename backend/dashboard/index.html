@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Tempo · Feature requests</title>
+  <title>Tempo · Owner workspace</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -14,7 +14,7 @@
     <a class="brand" href="/" aria-label="Tempo dashboard home"><span class="logo" aria-hidden="true">t</span>tempo<span class="brand-divider"></span><span class="brand-label">OWNER WORKSPACE</span></a>
     <div class="header-actions"><span class="private"><span aria-hidden="true">●</span> Private dashboard</span><button id="sign-out" class="text-button" hidden>Sign out</button></div>
   </header>
-  <div id="demo-banner" class="demo-banner" hidden>Preview with sample requests · Changes stay in this local session.</div>
+  <div id="demo-banner" class="demo-banner" hidden>Preview with sample requests, challenges and reports · Changes stay in this local session.</div>
   <main>
     <section id="login" class="login-card" aria-labelledby="login-title">
       <span class="eyebrow">A LITTLE FEEDBACK. A BETTER TEMPO.</span>
@@ -24,6 +24,33 @@
       <p class="login-note">Owner access only. Sign in with your password<br class="desktop-break"> and authenticator code.</p>
     </section>
     <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+    <nav id="workspace-nav" class="workspace-nav" aria-label="Owner sections" hidden>
+      <button id="requests-tab" type="button" aria-pressed="true">Feature requests</button>
+      <button id="challenges-tab" type="button" aria-pressed="false">Challenges</button>
+      <button id="reports-tab" type="button" aria-pressed="false" hidden>Reports</button>
+    </nav>
+    <section id="challenges-workspace" hidden aria-label="Challenge workspace">
+      <div class="page-heading"><div><span class="eyebrow">SMALL STEPS. STRONGER DAYS.</span><h1>Challenges<span class="heading-dot">.</span></h1><p>Create a daily practice. Preview it. Share it with Tempo.</p></div>
+        <div class="challenge-heading-actions"><button id="challenge-refresh" class="secondary">↻ Refresh</button><button id="challenge-new" class="primary" disabled>+ New challenge</button></div></div>
+      <div class="inbox challenge-workspace">
+        <section class="request-pane" aria-label="Challenges"><div class="inbox-title"><h2>Your challenges</h2><span id="challenge-count" class="muted"></span></div>
+          <p class="scope">Published plans appear in the app. Draft changes stay here until you publish them.</p><div id="challenge-list" class="request-list"></div></section>
+        <section id="challenge-editor" class="detail" aria-label="Challenge editor"></section>
+      </div>
+      <footer>New habits, without an app update. <span>Tempo · Owner workspace</span></footer>
+    </section>
+    <section id="reports-workspace" hidden aria-labelledby="report-title">
+      <div class="page-heading"><div><span class="eyebrow">WATCH THE PRACTICE GROW.</span><h1 id="report-title">Challenge reports<span class="heading-dot">.</span></h1><p>Enrollments and earned calendar-day milestones, by challenge version.</p></div><button id="report-refresh" class="secondary">↻ Refresh</button></div>
+      <p id="report-summary" class="report-summary" aria-live="polite"></p>
+      <p class="challenge-help">Counts are client-reported enrollments, not unique people or verified exercise. Joining again counts as a new enrollment. Missed days do not prevent later milestones. Offline activity appears after Tempo reconnects.</p>
+      <p class="challenge-help">Reporting starts with new enrollments in the updated app. Earlier progress is not uploaded. Current challenge titles are shown when available. IDs remain stable when titles change; publishing a new schedule creates a new version.</p>
+      <p id="report-scope" class="scope"></p>
+      <div class="report-table-wrap" tabindex="0" role="region" aria-label="Challenge activity counts, scroll horizontally on small screens">
+        <table class="report-table"><caption class="sr-only">All-time counts for loaded challenge versions</caption><thead><tr><th scope="col">Challenge</th><th scope="col">Enrollments</th><th scope="col">Day 1</th><th scope="col">Day 10</th><th scope="col">Day 20</th><th scope="col">Day 30</th><th scope="col">Other milestones</th></tr></thead><tbody id="report-rows"></tbody></table>
+      </div>
+      <p id="report-empty" class="scope" hidden>No activity reported yet. New enrollments will appear after they sync from the updated app.</p>
+      <div class="list-footer"><button id="report-more" class="secondary" hidden>Load more versions</button></div>
+    </section>
     <section id="workspace" hidden aria-label="Feature request workspace">
       <div class="page-heading"><div><span class="eyebrow">LISTEN. PLAN. IMPROVE.</span><h1>Feature requests<span class="heading-dot">.</span></h1><p>Small ideas for a better workout.</p></div><button id="refresh" class="secondary">↻ Refresh</button></div>
       <div id="stats" class="stats" aria-label="Request counts"></div>

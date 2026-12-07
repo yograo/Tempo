@@ -1,5 +1,9 @@
+import { createChallengeReportsHandler } from "../dist/src/challenge-reports.js";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
+import { createChallengeAdminHandler, initialChallengeState, publishedCatalog } from "../dist/src/challenge-admin.js";
+import { ConflictError } from "../dist/src/admin.js";
+import { exerciseIcons } from "../dist/src/exercise-icons.js";
 import { createAdminHandler } from "../dist/src/admin.js";
 const rows = [
   ["Repeat a group of intervals", "I’d love to group exercises into a circuit and repeat it a few times. It would make building my morning workout so much quicker.", "new"],
@@ -18,20 +22,36 @@ const admin = createAdminHandler({
   async update(id, status, revision) { const row = items.find((r) => r.requestId === id); if (!row || row.revision !== revision) { const { ConflictError } = await import("../dist/src/admin.js"); throw new ConflictError(); } Object.assign(row, { status, revision: revision + 1, updatedAt: new Date().toISOString() }); return row; },
   reportFailure() {},
 });
-const files = { "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/auth.js": ["auth.js", "text/javascript"], "/model.js": ["model.js", "text/javascript"], "/style.css": ["style.css", "text/css"] };
+let challengeState = initialChallengeState();
+const challengeAdmin = createChallengeAdminHandler({
+  async read() { return structuredClone(challengeState); },
+  async save(next, revision) { if (challengeState.revision !== revision) throw new ConflictError(); challengeState = structuredClone(next); },
+  now: () => new Date(), reportFailure() {},
+});
+const reports = createChallengeReportsHandler({
+  async read() { return { items: [
+    { challengeVersion: "wall-sit-30#1", challengeId: "wall-sit-30", challengeRevision: 1, joins: 128, milestones: { 1: 112, 10: 76, 20: 49, 30: 38 } },
+    { challengeVersion: "plank-30#1", challengeId: "plank-30", challengeRevision: 1, joins: 94, milestones: { 1: 82, 10: 55, 20: 33, 30: 21 } },
+  ] }; }, reportFailure() {},
+});
+const files = { "/exercise-icons.svg": ["exercise-icons.svg", "image/svg+xml"], "/": ["index.html", "text/html"], "/app.js": ["app.js", "text/javascript"], "/auth.js": ["auth.js", "text/javascript"], "/model.js": ["model.js", "text/javascript"], "/reports.js": ["reports.js", "text/javascript"], "/challenges.js": ["challenges.js", "text/javascript"], "/challenge-model.js": ["../dist/site-lambda/challenge-model.js", "text/javascript"], "/style.css": ["style.css", "text/css"] };
 const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://127.0.0.1:4173");
-    if (url.pathname === "/config.json") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(process.env.TEMPO_PREVIEW_LOGIN ? { demo: false, authOrigin: "https://tempo-preview.auth.us-east-2.amazoncognito.com", clientId: "preview" } : { demo: true })); return; }
+    if (url.pathname === "/config.json") { res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(process.env.TEMPO_PREVIEW_LOGIN ? { demo: false, authOrigin: "https://tempo-preview.auth.us-east-2.amazoncognito.com", clientId: "preview" } : { demo: true, challengesEnabled: true, reportingEnabled: true })); return; }
+    if (url.pathname === "/v1/challenges") {
+      res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(publishedCatalog(challengeState))); return;
+    }
     if (url.pathname.startsWith("/admin/")) {
       const chunks = []; for await (const chunk of req) chunks.push(chunk);
-      const result = await admin({ rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams), headers: req.headers,
+      const result = await (url.pathname === "/admin/challenge-reports" ? reports : url.pathname.startsWith("/admin/challenges") ? challengeAdmin : admin)({ rawPath: url.pathname, queryStringParameters: Object.fromEntries(url.searchParams), headers: req.headers,
         body: Buffer.concat(chunks).toString(), isBase64Encoded: false,
         requestContext: { http: { method: req.method }, authorizer: { jwt: { claims: { sub: "synthetic-preview", token_use: "access", "cognito:groups": "[TempoOwners]" } } } } });
       res.writeHead(result.statusCode, result.headers); res.end(result.body); return;
     }
-    const file = files[url.pathname]; if (!file) { res.writeHead(404); res.end(); return; }
-    res.writeHead(200, { "content-type": file[1], "cache-control": "no-store", "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" });
+    const icon = exerciseIcons.find(icon => url.pathname === `/icons/${icon.id}.svg`);
+    const file = icon ? [`icons/${icon.id}.svg`, "image/svg+xml"] : files[url.pathname]; if (!file) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { "content-type": file[1], "cache-control": "no-store", "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'" });
     res.end(await readFile(new URL(`../dashboard/${file[0]}`, import.meta.url)));
   } catch { res.writeHead(500); res.end("Preview error"); }
 });

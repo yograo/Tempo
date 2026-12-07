@@ -13,14 +13,20 @@ test("website bundle serves assets, public configuration and restrictive securit
   process.env.CLIENT_ID = "test-client";
   const site = require("../site-lambda/index.js");
   const get = (rawPath: string) => site.handler({ rawPath, requestContext: { http: { method: "GET" } } });
-  for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/style.css", "/config.json"]) {
+  for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/style.css", "/config.json"]) {
     const response = await get(path); assert.equal(response.statusCode, 200, path);
     assert.equal(response.headers["cache-control"], "no-store");
     assert.equal(response.headers["referrer-policy"], "no-referrer");
     assert.match(response.headers["content-security-policy"], /frame-ancestors 'none'/);
     assert.doesNotMatch(response.headers["content-security-policy"], /unsafe-inline|unsafe-eval/);
   }
-  assert.deepEqual(JSON.parse((await get("/config.json")).body), { authOrigin: process.env.AUTH_ORIGIN, clientId: "test-client", demo: false });
+  assert.deepEqual(JSON.parse((await get("/config.json")).body), { authOrigin: process.env.AUTH_ORIGIN, clientId: "test-client", demo: false, challengesEnabled: false, reportingEnabled: false });
   assert.equal((await get("/../../package.json")).statusCode, 404);
   assert.equal((await get("/admin/requests")).statusCode, 404);
+});
+
+test("challenge admin bundle denies unauthorized access without touching AWS", async () => {
+  process.env.CHALLENGES_TABLE_NAME = "catalog-packaging-test";
+  const admin = require("../challenge-admin-lambda/index.js");
+  assert.equal((await admin.handler({ rawPath: "/admin/challenges", requestContext: { http: { method: "GET" } }, headers: {} })).statusCode, 403);
 });

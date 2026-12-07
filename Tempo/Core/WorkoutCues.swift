@@ -26,6 +26,13 @@ struct WorkoutAlertPlan {
     let cues: [Cue]
     let truncated: Bool
 
+    /// Share the system's 64 pending slots with challenge reminders; always keep completion.
+    func cues(capacity: Int) -> [Cue] {
+        guard capacity > 0 else { return [] }
+        guard cues.count > capacity else { return cues }
+        return Array(cues.dropLast().prefix(capacity - 1)) + Array(cues.suffix(1))
+    }
+
     init(timeline: WorkoutTimeline, limit: Int = 64) {
         guard timeline.state == .running, limit > 0 else {
             cues = []; truncated = false; return

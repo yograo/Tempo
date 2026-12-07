@@ -7,8 +7,10 @@ import math
 import struct
 import wave
 import zlib
+from generate_exercise_icons import generate as generate_exercise_icons
 
 ROOT = Path(__file__).resolve().parent.parent
+generate_exercise_icons()
 objects = {}
 
 def ident(key):
@@ -46,6 +48,7 @@ for name, folder, is_test in [("Tempo", "Tempo", False), ("TempoActivity", "Temp
     files = sorted((ROOT / folder).rglob("*.swift"))
     if not is_test:
         files += sorted((ROOT / "Shared").glob("*.swift"))
+        files += [ROOT / "Shared/ExerciseIcons.xcassets"]
     if not is_test and not is_widget:
         files += [ROOT / "Tempo/Resources/Assets.xcassets"]
         files += [ROOT / f"Tempo/Resources/{tone}.wav" for tone in ("countdown", "transition", "complete")]
@@ -66,7 +69,7 @@ for name, folder, is_test in [("Tempo", "Tempo", False), ("TempoActivity", "Temp
               add(name + "resources", isa="PBXResourcesBuildPhase", buildActionMask=2147483647, files=resources, runOnlyForDeploymentPostprocessing=0)]
     settings = {
         "PRODUCT_BUNDLE_IDENTIFIER": "com.yograo.tempo.uitests" if is_test else "com.yograo.tempo.activity" if is_widget else "com.yograo.tempo",
-        "PRODUCT_NAME": "$(TARGET_NAME)", "GENERATE_INFOPLIST_FILE": "YES", "SWIFT_VERSION": "5.0",
+        "PRODUCT_NAME": "$(TARGET_NAME)", "GENERATE_INFOPLIST_FILE": "YES", "SWIFT_VERSION": "5.0", "SWIFT_STRICT_CONCURRENCY": "complete",
         "TARGETED_DEVICE_FAMILY": "1,2", "CODE_SIGN_STYLE": "Automatic", "CURRENT_PROJECT_VERSION": "2",
         "MARKETING_VERSION": "1.1", "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
     }

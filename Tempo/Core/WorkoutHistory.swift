@@ -1,7 +1,7 @@
 import Foundation
 
-struct WorkoutRecord: Codable, Identifiable, Equatable {
-    enum Outcome: String, Codable { case finished, endedEarly }
+struct WorkoutRecord: Codable, Identifiable, Equatable, Sendable {
+    enum Outcome: String, Codable, Sendable { case finished, endedEarly }
     let id: UUID
     let routineID: UUID
     let routineName: String
@@ -11,15 +11,16 @@ struct WorkoutRecord: Codable, Identifiable, Equatable {
     let activeSeconds: Double
     let skippedSteps: Int
     let outcome: Outcome
-    var durationSeconds: Int { Int(activeSeconds.rounded()) }
+    var challengeWorkout: ChallengeWorkout? = nil
+    var durationSeconds: Int { DurationText.wholeSeconds(activeSeconds) }
 
     var isValid: Bool {
         !routineName.isEmpty && activeSeconds.isFinite && activeSeconds >= 0 && activeSeconds < Double(Int.max) &&
-        skippedSteps >= 0 && endedAt >= startedAt
+        skippedSteps >= 0 && startedAt.isValidWorkoutDate && endedAt.isValidWorkoutDate && endedAt >= startedAt
     }
 }
 
-struct SavedWorkout: Codable {
+struct SavedWorkout: Codable, Sendable {
     let id: UUID
     let startedAt: Date
     var timeline: WorkoutTimeline
@@ -30,13 +31,38 @@ struct SavedWorkout: Codable {
     var speechFiles: [String: String]? = nil
 }
 
-struct WorkoutArchive: Codable {
+struct WorkoutArchive: Codable, Sendable {
     var records: [WorkoutRecord] = []
     var active: SavedWorkout?
+    var challenges: [ChallengeEnrollment]? = nil
+    var challengeReminder: ChallengeReminderPreference? = nil
+    var pendingChallengeEvents: [ChallengeActivityEvent]? = nil
+
+    mutating func addChallenge(_ enrollment: ChallengeEnrollment) {
+        guard !(challenges ?? []).contains(where: { $0.id == enrollment.id }) else { return }
+        var tracked = enrollment
+        tracked.reportsActivity = true
+        challenges = (challenges ?? []) + [tracked]
+        enqueue(ChallengeActivityEvent(enrollment: tracked))
+    }
+
+    private mutating func enqueue(_ event: ChallengeActivityEvent) {
+        guard !(pendingChallengeEvents ?? []).contains(where: { $0.id == event.id }) else { return }
+        pendingChallengeEvents = (pendingChallengeEvents ?? []) + [event]
+    }
 
     mutating func finish(_ record: WorkoutRecord) {
         if !records.contains(where: { $0.id == record.id }) { records.append(record) }
         if active?.id == record.id { active = nil }
+        if let index = challenges?.firstIndex(where: { $0.id == record.challengeWorkout?.enrollmentID }) {
+            let previousDays = Set(challenges?[index].completions.map(\.day) ?? [])
+            challenges?[index].record(record)
+            if let enrollment = challenges?[index], enrollment.reportsActivity == true {
+                for completion in enrollment.completions where !previousDays.contains(completion.day) && enrollment.challenge.badgeDays.contains(completion.day) {
+                    enqueue(ChallengeActivityEvent(enrollment: enrollment, completion: completion))
+                }
+            }
+        }
     }
 
     func thisWeek(now: Date = Date(), calendar: Calendar = .current) -> [WorkoutRecord] {
@@ -45,18 +71,24 @@ struct WorkoutArchive: Codable {
     }
 }
 
-struct WorkoutHistoryFileStore {
+struct WorkoutHistoryFileStore: Sendable {
     let url: URL
 
     func load() throws -> WorkoutArchive {
         guard FileManager.default.fileExists(atPath: url.path) else { return WorkoutArchive() }
         let archive = try JSONDecoder().decode(WorkoutArchive.self, from: Data(contentsOf: url))
         guard archive.records.allSatisfy(\.isValid),
-              Set(archive.records.map(\.id)).count == archive.records.count else {
+              Set(archive.records.map(\.id)).count == archive.records.count,
+              archive.challenges?.allSatisfy(\.isValid) ?? true,
+              Set((archive.challenges ?? []).map(\.id)).count == (archive.challenges ?? []).count,
+              archive.challengeReminder?.isValid ?? true,
+              archive.pendingChallengeEvents?.allSatisfy(\.isValid) ?? true,
+              Set((archive.pendingChallengeEvents ?? []).map(\.id)).count == (archive.pendingChallengeEvents ?? []).count else {
             throw CocoaError(.fileReadCorruptFile)
         }
         if let active = archive.active {
-            guard active.timeline.isValidSnapshot, active.savedClock.isFinite else {
+            guard active.timeline.isValidCheckpoint(savedClock: active.savedClock),
+                  active.startedAt.isValidWorkoutDate, active.savedAt.isValidWorkoutDate else {
                 throw CocoaError(.fileReadCorruptFile)
             }
         }
@@ -68,5 +100,13 @@ struct WorkoutHistoryFileStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         try encoder.encode(archive).write(to: url, options: .atomic)
+    }
+}
+
+extension Date {
+    /// Calendar APIs cannot safely interpret arbitrary finite JSON numbers as dates.
+    /// This range comfortably contains real workout dates without discarding valid legacy saves.
+    var isValidWorkoutDate: Bool {
+        timeIntervalSince1970.isFinite && (Date.distantPast...Date.distantFuture).contains(self)
     }
 }

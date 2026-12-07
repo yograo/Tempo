@@ -1,12 +1,12 @@
 # Tempo owner dashboard
 
-A private website for reviewing the existing feature-request table: search loaded requests, filter by status, read request details, update a status, and open a reply draft in your email app. Statuses are **New**, **Planned**, **In progress**, **Implemented**, and **Declined**. There is no automatic email sending or deletion control.
+A private website for reviewing feature requests and managing daily challenges. The **Challenges** section supports draft creation, schedule previews, publishing, editing, and unpublishing; see [CHALLENGES.md](CHALLENGES.md) for its separate catalog storage and initial rollout. Request review supports: search loaded requests, filter by status, read request details, update a status, and open a reply draft in your email app. Statuses are **New**, **Planned**, **In progress**, **Implemented**, and **Declined**. There is no automatic email sending or deletion control.
 
 [Desktop preview with synthetic requests](../design/owner-dashboard.png).
 
-Deployed in Ohio on 2026-11-26: [Tempo owner dashboard](https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/). The owner account is confirmed and enabled, with verified `TempoOwners` membership. Sign in again after a membership change to obtain an updated token. The setup below remains the procedure for provisioning a new owner login.
+Deployed in Ohio on 2026-11-26: [Tempo owner dashboard](https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/). The owner account is confirmed and enabled, with verified `TempoOwners` membership. Sign in again after a membership change to obtain an updated token. The setup below remains the procedure for provisioning a new owner login. The Challenges section and its catalog backend were deployed successfully on 2026-12-06; refresh the page and sign in to see it.
 
-Verification: 93 automated tests and GitHub CI pass. Live checks confirmed site assets/security headers and `401` responses for anonymous/invalid-token reads and edits. IAM-invoked checks of the deployed admin Lambda confirmed non-owner/ID-token rejection, listing, conditional status updates, stale-edit conflicts, and preservation of admin changes through public submission retries. The temporary sample record was removed. These direct Lambda checks do not establish the positive Cognito/JWT browser path; successful owner access after assigning group membership remains to be confirmed. Desktop rendering, search and a status save were checked against the local preview. Managed Chrome subsequently blocked that URL; mobile and further automated browser checks remain pending.
+Historical production verification (before challenge management): 93 automated tests and GitHub CI passed. Live checks confirmed site assets/security headers and `401` responses for anonymous/invalid-token reads and edits. IAM-invoked checks of the deployed admin Lambda confirmed non-owner/ID-token rejection, listing, conditional status updates, stale-edit conflicts, and preservation of admin changes through public submission retries. The temporary sample record was removed. These direct Lambda checks do not establish the positive Cognito/JWT browser path; successful owner access after assigning group membership remains to be confirmed. Desktop rendering, search and a status save were checked against the local preview. Managed Chrome subsequently blocked that URL; mobile and further automated browser checks remain pending.
 
 ## Architecture and access
 
@@ -19,11 +19,13 @@ The optional `TempoFeatureRequests-STAGE-Dashboard` stack contains:
 
 The stack imports the table by name. It makes no table changes and has no dependency on or changes to the public submission stack. Ordinary backend commands continue to synthesize only the submission stack unless `dashboardTable` is explicitly provided.
 
+When `challengeTable` names the separately deployed catalog table, a third Lambda and two owner-authorized challenge routes are enabled. This role has only bounded `GetItem`/`PutItem` access to catalog documents; request-admin permissions are unchanged. The dashboard creates neither table.
+
 All roles use the existing deployment permissions boundary. The original public submission Lambda keeps its conditional, write-only `PutItem` grant. AWS administrators and identities with existing IAM table access retain that access; the dashboard is not isolation from your AWS account administrators.
 
 The website and admin responses use `Cache-Control: no-store`; no customer data or tokens are stored in browser persistent storage. A one-time PKCE verifier/state transaction is kept in session storage until callback processing. The short-lived access token stays in memory for at most ten minutes; refresh and ID tokens are discarded. Reloading requires signing in again (Cognito can reuse its login session). Sign-out clears local data and ends the Cognito browser session. API Gateway validates JWTs offline: sign-out, group removal, disabling a user or Cognito token revocation does **not** instantly invalidate an already-issued access token; allow up to ten minutes for expiry. For urgent containment, disable the admin routes/Lambda as an AWS administrator.
 
-Customer text is rendered with `textContent`, never HTML. A strict Content Security Policy, no-referrer policy, frame blocking and MIME protections are served with every asset. There are no cross-origin admin API grants, cookie-based API sessions, analytics, or payload/access logs. Application failures log only `feature_request_admin_failed`.
+Customer text is rendered with `textContent`, never HTML. A strict Content Security Policy, no-referrer policy, frame blocking and MIME protections are served with every asset. There are no cross-origin admin API grants, cookie-based API sessions, browser analytics, or payload/access logs. Challenge activity is reported by the app through its separate event endpoint. Application failures log only `feature_request_admin_failed`.
 
 ## Pagination and edits
 
@@ -50,7 +52,7 @@ npm run preview:dashboard
 # Open http://127.0.0.1:4173
 ```
 
-The preview binds only to loopback and uses eight synthetic requests in memory. It does not load AWS credentials or contact production. Preview changes last until the preview server stops and are shared by its local tabs. The deployed website never enables preview mode. To preview the signed-out screen, stop the preview and run `TEMPO_PREVIEW_LOGIN=1 npm run preview:dashboard`; that fake Cognito configuration is for layout testing only.
+The preview binds only to loopback and uses eight synthetic requests plus the starter challenge catalog in memory. Draft and publish changes affect only this synthetic catalog. It does not load AWS credentials or contact production. Preview changes last until the preview server stops and are shared by its local tabs. The deployed website never enables preview mode. To preview the signed-out screen, stop the preview and run `TEMPO_PREVIEW_LOGIN=1 npm run preview:dashboard`; that fake Cognito configuration is for layout testing only.
 
 Tests cover unauthorized and non-owner rejection, access-token type, request validation, bounded pagination, legacy rows, conditional update conflicts, PKCE state validation, token exchange, safe reply links, deployable bundles, and infrastructure permissions. Use a browser with sample data to verify search, pagination, status changes, empty/error/conflict states, and desktop/mobile layout. Do not take screenshots of real customer requests.
 
@@ -71,7 +73,7 @@ cp cdk.out/deployment-policy.json cdk.out/dashboard-deployment-policy-us-east-2.
 
 As account owner, open **IAM → Policies → TempoFeedbackDeploymentBoundary → Edit → JSON**. Replace the JSON with the freshly generated `cdk.out/dashboard-deployment-policy-us-east-2.json`, review, and save it as the **default version**. The new grants allow creation of Cognito pools with the Tempo application tag, pool/client/domain/group administration restricted to Tempo-tagged pools in the chosen account and region, and regional domain-description reads. Existing permissions and role boundaries remain in place. The deployer cannot update this policy itself. No re-bootstrap or AWS Organizations change is needed.
 
-Then resolve the live table rather than guessing a physical name and deploy only the dashboard stack:
+Then resolve the live table names rather than guessing physical names and deploy only the dashboard stack:
 
 ```sh
 TEMPO_REQUESTS_TABLE=$(aws cloudformation describe-stacks \
@@ -79,15 +81,22 @@ TEMPO_REQUESTS_TABLE=$(aws cloudformation describe-stacks \
   --query 'Stacks[0].Outputs[?OutputKey==`RequestsTableName`].OutputValue | [0]' \
   --output text)
 
+TEMPO_CHALLENGES_TABLE=$(aws cloudformation describe-stacks --stack-name TempoFeatureRequests-prod \
+  --query 'Stacks[0].Outputs[?OutputKey==`ChallengesTableName`].OutputValue | [0]' --output text)
+TEMPO_METRICS_TABLE=$(aws cloudformation describe-stacks --stack-name TempoFeatureRequests-prod \
+  --query 'Stacks[0].Outputs[?OutputKey==`ChallengeMetricsTableName`].OutputValue | [0]' --output text)
+
 npm run cdk -- diff TempoFeatureRequests-prod-Dashboard \
-  -c stage=prod -c dashboardTable="$TEMPO_REQUESTS_TABLE" --method=template
+  -c stage=prod -c dashboardTable="$TEMPO_REQUESTS_TABLE" \
+  -c challengeTable="$TEMPO_CHALLENGES_TABLE" -c metricsTable="$TEMPO_METRICS_TABLE" --method=template
 
 npm run cdk -- deploy TempoFeatureRequests-prod-Dashboard \
   -c stage=prod -c dashboardTable="$TEMPO_REQUESTS_TABLE" \
+  -c challengeTable="$TEMPO_CHALLENGES_TABLE" -c metricsTable="$TEMPO_METRICS_TABLE" \
   --outputs-file cdk-outputs.dashboard.prod.json
 ```
 
-Review the diff first: it should create dashboard/auth resources, with **no DynamoDB table resource or replacement**. Deployment outputs are `DashboardUrl`, `UserPoolId`, `UserPoolClientId`, `AuthOrigin`, and `OwnerGroupName`. Use `DashboardUrl` directly; the Cognito callback/logout URL is the exact HTTPS origin followed by `/`. Secrets are not needed in website configuration. The output file is ignored by Git. Deployment is separate from merging a PR.
+Review the diff first: it should create dashboard/auth resources, with **no DynamoDB table resource or replacement**. For challenge management, deploy the catalog API first and pass its actual table name with `-c challengeTable="$TEMPO_CHALLENGES_TABLE"` on every subsequent dashboard deployment; follow [CHALLENGES.md](CHALLENGES.md). Deployment outputs are `DashboardUrl`, `UserPoolId`, `UserPoolClientId`, `AuthOrigin`, and `OwnerGroupName`. Use `DashboardUrl` directly; the Cognito callback/logout URL is the exact HTTPS origin followed by `/`. Secrets are not needed in website configuration. The output file is ignored by Git. Deployment is separate from merging a PR.
 
 ## Create your owner login
 
@@ -105,3 +114,19 @@ There are no automatic invitations or self-service password-recovery emails. If 
 After deployment, verify the website/configuration load over HTTPS and anonymous `GET /admin/requests` and `PATCH /admin/requests/UUID` return `401` without data. Verify a signed-in user outside `TempoOwners` receives `403`, and an owner can list and update a labeled synthetic request. Confirm a stale revision gives `409` and the original submitted fields stay intact. The original submission endpoint must still reject reads. Do not claim live authentication or deployment succeeded based solely on local mocks or a synthesized template.
 
 This dashboard adds pay-per-request API/Lambda charges and Cognito active-user charges under the account's applicable plan. There are no always-on servers. API throttling is 5 requests/second with burst 15, shared by the site and admin routes; these are not a hard spending limit. Monitor actual usage before expanding access.
+
+## Challenge management deployment and verification (2026-12-06)
+
+The expanded backend passes 112 tests and the runtime dependency audit. Both `TempoFeatureRequests-prod` and `TempoFeatureRequests-prod-Dashboard` reached `UPDATE_COMPLETE` in Ohio. Existing resource identities, including the feature-request table and Cognito pool/client, were preserved. The new catalog table has verified deletion protection, point-in-time recovery, and bounded throughput.
+
+Live checks passed for website assets, production configuration (`challengesEnabled: true`, `demo: false`), and `401` responses to anonymous/invalid-token admin reads and writes. IAM-invoked checks of the deployed challenge-admin Lambda confirmed non-owner/ID-token rejection, private draft saves, publishing to the public catalog, stale-edit rejection, and unpublishing. The labeled synthetic challenge was removed with a fresh-state conditional transaction, preserving other catalog contents. Both starter challenges remain published. Existing submission validation and blocked public request reads also passed.
+
+Direct Lambda checks exercise the deployed role and storage but do not establish the positive Cognito/JWT browser path. Owner sign-in and interactive publishing in Safari remain manual acceptance checks. The local editor rendered the expected schedule, but managed Chrome blocked further debugging; screenshot/mobile-layout verification is still incomplete. No restriction was bypassed. See [CHALLENGES.md](CHALLENGES.md) for future deployments and operation.
+
+## Challenge reports
+
+**Reports** displays aggregate new enrollments and earned day 1/10/20/30 and custom milestones by challenge version, with current titles when available and stable IDs. Counts describe client-reported enrollments, not unique people or verified exercise; offline activity appears after the app syncs. Earlier enrollments are not backfilled. Reports use a separate read-only aggregate Lambda with the same owner authentication. See [REPORTING.md](REPORTING.md) for the schema, table separation, pagination and rollout.
+
+After the reporting rollout, every dashboard deployment must also pass `-c metricsTable="$TEMPO_METRICS_TABLE"` using the public stack's `ChallengeMetricsTableName`, alongside `dashboardTable` and `challengeTable`. Omitting a context disables its section and removes its routes. The synthetic preview includes example aggregate counts. Automated Safari interaction remains unavailable under the earlier browser policy restriction, so interactive Reports rendering/sign-in needs manual acceptance.
+
+Reporting and Step time were deployed successfully on 2026-12-06. Both stacks are `UPDATE_COMPLETE`; 133 backend tests and 26 live API/handler checks passed. Synthetic verification data was removed. The report/editor assets are live; interactive Safari login/layout still requires manual acceptance. See [REPORTING.md](REPORTING.md#reporting-and-step-time-rollout-2026-12-06) for full validation and app rollout limits.

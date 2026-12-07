@@ -1,44 +1,5 @@
 import Foundation
 
-enum ExerciseIcon: String, Codable, CaseIterable, Identifiable, Sendable {
-    case intervals, strength, running, cycling, yoga, stretching, walking, core, swimming, boxing, dance, jumpRope
-
-    var id: String { rawValue }
-    var title: String {
-        switch self {
-        case .intervals: return "Intervals"
-        case .strength: return "Strength"
-        case .running: return "Running"
-        case .cycling: return "Cycling"
-        case .yoga: return "Yoga"
-        case .stretching: return "Stretching"
-        case .walking: return "Walking"
-        case .core: return "Core"
-        case .swimming: return "Swimming"
-        case .boxing: return "Boxing"
-        case .dance: return "Dance"
-        case .jumpRope: return "Jump rope"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .intervals: return "figure.highintensity.intervaltraining"
-        case .strength: return "figure.strengthtraining.traditional"
-        case .running: return "figure.run"
-        case .cycling: return "figure.outdoor.cycle"
-        case .yoga: return "figure.yoga"
-        case .stretching: return "figure.flexibility"
-        case .walking: return "figure.walk"
-        case .core: return "figure.core.training"
-        case .swimming: return "figure.pool.swim"
-        case .boxing: return "figure.boxing"
-        case .dance: return "figure.dance"
-        case .jumpRope: return "figure.jumprope"
-        }
-    }
-}
-
 enum StepKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case exercise, rest
     var id: String { rawValue }
@@ -73,6 +34,7 @@ struct Routine: Codable, Equatable, Identifiable, Sendable {
     var name: String
     var steps: [RoutineStep]
     var icon: ExerciseIcon?
+    var challengeWorkout: ChallengeWorkout? = nil
 
     var selectedIcon: ExerciseIcon {
         get { icon ?? .intervals }
@@ -88,18 +50,25 @@ struct Routine: Codable, Equatable, Identifiable, Sendable {
 
     static var starter: Routine {
         Routine(name: "Everyday energy", steps: [
-            .init(kind: .exercise, name: "Jumping jacks", seconds: 45),
+            .init(kind: .exercise, name: "Jumping jacks", seconds: 45, icon: .jumpingJacks),
             .init(kind: .rest, name: "Catch your breath", seconds: 15),
-            .init(kind: .exercise, name: "Squats", seconds: 45),
+            .init(kind: .exercise, name: "Squats", seconds: 45, icon: .squat),
             .init(kind: .rest, name: "Catch your breath", seconds: 15),
-            .init(kind: .exercise, name: "Mountain climbers", seconds: 30),
+            .init(kind: .exercise, name: "Mountain climbers", seconds: 30, icon: .mountainClimbers),
             .init(kind: .rest, name: "Catch your breath", seconds: 15),
-            .init(kind: .exercise, name: "Plank", seconds: 45)
+            .init(kind: .exercise, name: "Plank", seconds: 45, icon: .plank)
         ])
     }
 }
 
 enum DurationText {
+    /// Persisted values and accumulated history must never trap during Double → Int conversion.
+    static func wholeSeconds(_ seconds: Double, rounding: FloatingPointRoundingRule = .toNearestOrAwayFromZero) -> Int {
+        guard seconds > 0 else { return 0 }
+        let rounded = seconds.rounded(rounding)
+        return rounded >= Double(Int.max) ? Int.max : Int(rounded)
+    }
+
     static func clock(_ seconds: Int) -> String {
         let value = max(0, seconds)
         return String(format: "%02d:%02d", value / 60, value % 60)

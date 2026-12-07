@@ -1,9 +1,9 @@
 import Foundation
 
 /// All time inputs use a monotonic clock. Absolute deadlines avoid accumulating timer drift.
-struct WorkoutTimeline: Codable {
-    enum State: String, Codable { case ready, running, paused, completed }
-    enum Phase: String, Codable { case preparation, routine }
+struct WorkoutTimeline: Codable, Sendable {
+    enum State: String, Codable, Sendable { case ready, running, paused, completed }
+    enum Phase: String, Codable, Sendable { case preparation, routine }
     enum Event: Equatable { case stepStarted, countdown(Int), completed }
 
     let routine: Routine
@@ -20,21 +20,21 @@ struct WorkoutTimeline: Codable {
 
     init(routine: Routine, preparationSeconds: Int = 6) {
         self.routine = routine
-        self.preparationSeconds = max(0, preparationSeconds)
-        phase = preparationSeconds > 0 ? .preparation : .routine
-        remaining = Double(preparationSeconds > 0 ? preparationSeconds : routine.steps.first?.seconds ?? 0)
+        self.preparationSeconds = min(3599, max(0, preparationSeconds))
+        phase = self.preparationSeconds > 0 ? .preparation : .routine
+        remaining = Double(self.preparationSeconds > 0 ? self.preparationSeconds : routine.steps.first?.seconds ?? 0)
     }
 
     var isPreparing: Bool { phase == .preparation }
     var currentStep: RoutineStep? { !isPreparing && routine.steps.indices.contains(stepIndex) ? routine.steps[stepIndex] : nil }
-    var remainingSeconds: Int { Int(ceil(max(0, remaining))) }
+    var remainingSeconds: Int { DurationText.wholeSeconds(remaining, rounding: .up) }
     var stepProgress: Double {
         if isPreparing { return min(1, max(0, 1 - remaining / Double(preparationSeconds))) }
         guard let step = currentStep else { return 1 }
         return min(1, max(0, 1 - remaining / Double(step.seconds)))
     }
     var totalRemaining: Int {
-        Int(ceil(totalRemainingExact))
+        DurationText.wholeSeconds(totalRemainingExact, rounding: .up)
     }
     var totalRemainingExact: Double {
         guard state != .completed else { return 0 }
@@ -43,7 +43,7 @@ struct WorkoutTimeline: Codable {
     }
 
     var isValidSnapshot: Bool {
-        guard routine.isValid, routine.steps.indices.contains(stepIndex), preparationSeconds >= 0,
+        guard routine.isValid, routine.steps.indices.contains(stepIndex), (0...3599).contains(preparationSeconds),
               remaining.isFinite, remaining >= 0, elapsedSeconds.isFinite,
               (0...Double(routine.totalSeconds)).contains(elapsedSeconds),
               (0...routine.steps.count).contains(skippedSteps),
@@ -53,6 +53,15 @@ struct WorkoutTimeline: Codable {
         if state == .running { return deadline?.isFinite == true }
         if state == .completed { return remaining == 0 && deadline == nil && completedAt != nil }
         return deadline == nil
+    }
+
+    func isValidCheckpoint(savedClock: Double) -> Bool {
+        guard isValidSnapshot, savedClock.isFinite, savedClock >= 0 else { return false }
+        guard state == .running, let deadline else { return true }
+        // A saved deadline cannot be farther away than the remaining interval.
+        // This also excludes enormous finite numbers before rebasing them into Dates.
+        let untilDeadline = deadline - savedClock
+        return untilDeadline.isFinite && untilDeadline <= remaining + 0.001
     }
 
     mutating func start(now: Double) -> [Event] {

@@ -26,6 +26,19 @@ test("every admin route requires the pool JWT and OAuth access-token scope", () 
   for (const route of routes.filter((r) => !r.Properties.RouteKey.includes("/admin/"))) assert.equal(route.Properties.AuthorizationType, "NONE");
   template.hasResourceProperties("AWS::ApiGatewayV2::Authorizer", { AuthorizerType: "JWT", IdentitySource: ["$request.header.Authorization"] });
 });
+test("exercise artwork GET route targets the website integration, without a public data route", () => {
+  const routes = Object.values(template.findResources("AWS::ApiGatewayV2::Route")) as any[];
+  const root = routes.find(r => r.Properties.RouteKey === "GET /");
+  const icons = routes.find(r => r.Properties.RouteKey === "GET /icons/{icon}");
+  assert.ok(icons);
+  assert.equal(icons.Properties.AuthorizationType, "NONE");
+  assert.deepEqual(icons.Properties.Target, root.Properties.Target);
+  const sprite = routes.find(r => r.Properties.RouteKey === "GET /exercise-icons.svg");
+  assert.ok(sprite);
+  assert.equal(sprite.Properties.AuthorizationType, "NONE");
+  assert.deepEqual(sprite.Properties.Target, root.Properties.Target);
+  assert.equal(routes.some(r => r.Properties.RouteKey === "ANY /{proxy+}"), false);
+});
 test("only the admin function can scan and update, and both runtime roles have a boundary", () => {
   const statements = Object.values(template.findResources("AWS::IAM::Policy")).flatMap((r: any) => r.Properties.PolicyDocument.Statement);
   const data = statements.filter((s: any) => JSON.stringify(s.Action).includes("dynamodb:"));
@@ -33,4 +46,29 @@ test("only the admin function can scan and update, and both runtime roles have a
   assert.ok(JSON.stringify(data[0].Resource).includes("table/TempoFeatureRequests-test-existing"));
   for (const role of Object.values(template.findResources("AWS::IAM::Role")) as any[]) assert.ok(JSON.stringify(role.Properties.PermissionsBoundary).includes("TempoFeedbackDeploymentBoundary"));
   const all = JSON.stringify(statements); assert.equal(all.includes("cognito-idp:"), false); assert.equal(all.includes("dynamodb:DeleteItem"), false);
+});
+
+test("challenge publishing imports a separate table and keeps every new route owner-authorized", () => {
+  const challengeTemplate = Template.fromStack(new DashboardStack(new App(), "TempoFeatureRequests-test-ChallengesDashboard", {
+    tableName: "TempoFeatureRequests-test-existing", challengeTableName: "TempoFeatureRequests-test-catalog", stage: "dev",
+  }));
+  challengeTemplate.resourceCountIs("AWS::DynamoDB::Table", 0);
+  challengeTemplate.resourceCountIs("AWS::Lambda::Function", 3);
+  for (const route of Object.values(challengeTemplate.findResources("AWS::ApiGatewayV2::Route")) as any[]) {
+    if (route.Properties.RouteKey.includes("/admin/")) {
+      assert.equal(route.Properties.AuthorizationType, "JWT");
+      assert.deepEqual(route.Properties.AuthorizationScopes, ["openid"]);
+    }
+  }
+  const functions = Object.values(challengeTemplate.findResources("AWS::Lambda::Function")) as any[];
+  const roleId = functions.find(f => f.Properties.Environment?.Variables?.CHALLENGES_TABLE_NAME).Properties.Role["Fn::GetAtt"][0];
+  const policies = (Object.values(challengeTemplate.findResources("AWS::IAM::Policy")) as any[])
+    .filter(p => p.Properties.Roles.some((r: any) => r.Ref === roleId));
+  const data = policies.flatMap(p => p.Properties.PolicyDocument.Statement).filter(s => JSON.stringify(s.Action).includes("dynamodb:"));
+  assert.equal(data.length, 2);
+  assert.deepEqual(data.map(s => s.Action), ["dynamodb:GetItem", "dynamodb:PutItem"]);
+  for (const statement of data) assert.ok(JSON.stringify(statement.Resource).includes("table/TempoFeatureRequests-test-catalog"));
+  assert.deepEqual(data[0].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["owner"] } });
+  assert.deepEqual(data[1].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["owner", "published"] } });
+  for (const f of functions.filter(f => f.Properties.Environment?.Variables?.AUTH_ORIGIN)) assert.equal(f.Properties.Environment.Variables.CHALLENGES_ENABLED, "true");
 });

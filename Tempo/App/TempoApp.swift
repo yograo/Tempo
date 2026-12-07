@@ -7,14 +7,46 @@ struct TempoApp: App {
     @State private var store = RoutineStore()
     @State private var workouts = WorkoutStore()
     @State private var featureRequests = FeatureRequestComposer.configured()
+    @State private var challenges = ChallengeCatalogStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            RoutineLibraryView(store: store)
+            ZStack {
+                if store.isLoaded && workouts.isLoaded && featureRequests.isLoaded {
+                    RoutineLibraryView(store: store)
+                } else {
+                    ProgressView("Opening Tempo…").frame(maxWidth: .infinity, maxHeight: .infinity).tempoBackground()
+                }
+            }
                 .environment(workouts)
                 .environment(featureRequests)
+                .environment(challenges)
                 .tint(TempoTheme.ink)
                 .preferredColorScheme(.light)
+                .task {
+                    async let routines: Void = store.load()
+                    async let history: Void = workouts.load()
+                    async let draft: Void = featureRequests.load()
+                    _ = await (routines, history, draft)
+                    workouts.refreshChallengeReminders()
+                    workouts.setActivityForeground(scenePhase == .active)
+                }
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active { workouts.refreshChallengeReminders(); workouts.setActivityForeground(true) }
+                    else if phase == .background {
+                        workouts.setActivityForeground(false)
+                        featureRequests.saveDraft()
+                        let backgroundSave = WorkoutBackgroundSave()
+                        Task {
+                            await store.flush()
+                            await featureRequests.flush()
+                            await workouts.flush()
+                            await workouts.alerts.flush()
+                            backgroundSave.end()
+                        }
+                    }
+                }
                 .fullScreenCover(item: Binding(get: { workouts.controller }, set: { if $0 == nil { workouts.close() } })) { controller in
                     WorkoutView(controller: controller)
                 }
@@ -42,7 +74,7 @@ final class TempoAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
     }
 
     static func setWorkoutOrientation(_ active: Bool) {
-        orientationMask = active ? .landscape : .portrait
+        orientationMask = active ? .allButUpsideDown : .portrait
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive }) else { return }
         for window in scene.windows {
@@ -52,7 +84,8 @@ final class TempoAppDelegate: NSObject, UIApplicationDelegate, UNUserNotificatio
                 controller = current.presentedViewController
             }
         }
-        let requested: UIInterfaceOrientationMask = active ? .landscapeRight : .portrait
-        scene.requestGeometryUpdate(.iOS(interfaceOrientations: requested))
+        // During a workout, let iOS follow the device instead of forcing landscape.
+        // Closing the workout still returns the library to portrait.
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: orientationMask))
     }
 }

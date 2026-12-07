@@ -1,6 +1,6 @@
 # Tempo: guide for coding agents
 
-Last reviewed: 2026-11-26. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
+Last reviewed: 2026-12-06. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
 
 ## Start here
 
@@ -17,7 +17,7 @@ Tempo is a native SwiftUI exercise timer for iPhone and iPad, targeting iOS 17+.
 
 - Routines contain exercise and rest intervals, support activity icons, and persist locally. New steps reuse the previous duration for their kind. Canceling an edit must not change those defaults.
 - A workout starts with six seconds of preparation. Restart includes preparation again. The first exercise keeps its full duration.
-- The workout screen uses landscape; returning to the library restores portrait. The timer keeps the screen awake while active.
+- The workout screen supports portrait and both landscape orientations, following device rotation without restarting or pausing the timer. Portrait stacks the timer and controls; landscape places them side by side. Returning to the library restores portrait. The timer keeps the screen awake while active.
 - Spoken cues are on by default, can be disabled in Workout settings, and fall back to tones. Muting also silences scheduled workout alerts.
 - The timer continues across backgrounding and locking by reconciling deadlines when execution resumes. Do not replace this with decrementing a counter every second or silent audio to keep the process alive.
 - History records finished and early-ended workouts, actual active workout time, and skipped intervals. Active time includes rest but excludes preparation, pauses, and skipped time. Completion is recorded once, including recovery after termination.
@@ -25,16 +25,35 @@ Tempo is a native SwiftUI exercise timer for iPhone and iPad, targeting iOS 17+.
 - The request form requires a title, details, and a reply email. Email was explicitly requested as mandatory; do not make it optional without a new product decision.
 - Email is used for replies about the request. Ownership is not verified. Sending email is currently manual; there is no newsletter, SES integration, or automatic notification service.
 
+### Compact UI layout
+
+Exercise icons use `ExerciseIconView`/`StepIconView` in the app and shared `ExerciseGlyph` in the Live Activity; do not render an exercise with `Image(systemName: icon.symbol)` alone, which loses the custom asset. `symbol` remains a system-symbol fallback. Original vectors live in `scripts/generate_exercise_icons.py`, generating `Shared/ExerciseIcons.xcassets` for both targets and matching dashboard SVGs/backend metadata. Regenerate with the project generator after edits and inspect the preview sheet. Live Activity `iconAssetName` is optional for compatibility with earlier activities. Keep existing saved IDs and icon raw values stable. The 60-icon picker (48 exercise illustrations plus 12 activity symbols) supports category filters, aliases, punctuation-insensitive search and Dynamic Type. `Tempo/Core/ExerciseIcon.swift`, backend icon metadata, shared sprite and `EXERCISE_ICONS.md` are generated from the two Python icon sources; update the sources instead of hand-editing generated definitions. New custom artwork requires an app release; publishing challenges with already bundled icons does not.
+
+Match custom exercise artwork to the activity symbols: detached round heads, tapered solid torsos, rounded arms and heavier legs. Avoid generic floor lines; retain the wall for wall sits. Each SVG has bounds fitted to its pose. `ExerciseGlyph` uses those proportions to give horizontal poses up to 1.5 times the nominal width at the same height; do not force every exercise into a small square or stretch its proportions. Compare the exercise and activity sections in an actual picker screenshot after changes.
+
+`ExerciseIcon+Suggestions.swift` matches complete exercise names, common plurals and curated name aliases for new exercise steps. Keep this stricter than picker search: muscle/equipment terms and partial names must not choose arbitrary icons. `StepEditorView` follows name changes only for a new exercise until the user explicitly selects an icon (including reselecting the suggestion). Unknown names reset an automatic choice to the default Strength icon. Existing steps and rest intervals are unchanged; no automatic-selection metadata is persisted.
+
+The expanded-library pass verified 84 core tests, 138 backend tests/synthesis, three distinct iPhone scenarios and two selected iPad scenarios, including persistence, Live Activity artwork and accessibility text. Safari checks used synthetic preview data. The dashboard must route `GET /icons/{icon}` and `GET /exercise-icons.svg` to its website Lambda; the handler allowlists generated artwork paths. The editor fetches the sprite once per page, validates its bounded SVG definitions and keeps them in memory. Preserve local fragment references: Safari can refetch external SVG references on every filter change under `no-store`. A handler-only test does not verify that API Gateway exposes a new asset path. See `TEST_REPORT.md` for deployment and verification outcomes.
+
+Use the shared `TempoTheme.pageInset` and `sectionSpacing` (16 points) and semantic `pageTitle` typography. Challenge progress uses 12-point section gaps to fit the calendar above Start. Routine cards use compact icon/title rows and a duration/progress row. Catalog, routine and history cards use adaptive columns on wider screens and a single column for accessibility text sizes. Avoid large forced-line-break introductory headings and unnecessary card padding.
+
+Primary buttons have a 52-point minimum height; workout Pause/Resume keeps 60 points and headline text. Preserve at least 44-point interactive targets. Keep the main countdown large. Secondary text uses semantic caption/footnote styles and a darker muted color for contrast on paper, lime and mint. Day cells and badge columns scale with Dynamic Type; calendar status icons have consistent heights so done/missed/upcoming cells align. Summary metrics stack vertically at accessibility sizes.
+
+`CompactLayoutUITests` checks three routine cards, both starter catalog entries and all 30 preview days without scrolling on the standard iPhone test viewport, plus navigation and primary actions at the largest accessibility text size. The milestone test also checks all 30 progress days above the Start button. These are synthetic 30-day fixtures, not a guarantee that arbitrarily long titles/plans or large-text layouts fit without scrolling. Inspect iPhone and iPad screenshots when changing density. The density pass verified eight distinct targeted iPhone scenarios and five iPad scenarios, with final screenshot inspection; see `TEST_REPORT.md` for run accounting.
+
 ### Lock Screen limitations
 
 The Live Activity shows the overall workout countdown, not a potentially stale interval. Pause and skip controls remain in the app. At zero, reopening Tempo finalizes the display and saves history.
 
-Local notifications provide interval and completion alerts while the app is suspended. Users enable them before starting a workout. Notification sounds obey silent mode, Focus, and notification settings; foreground cues use media volume. Notifications are not precision alarms. For long routines, schedule the next 63 interval alerts plus completion and refresh when the app reopens. Live Activities have an eight-hour system limit. Simulator checks do not establish physical-device notification audio or haptic behavior.
+Local notifications provide interval and completion alerts while the app is suspended. Users enable them before starting a workout. Notification sounds obey silent mode, Focus, and notification settings; foreground cues use media volume. Notifications are not precision alarms. For long routines, schedule up to 63 interval alerts plus completion and refresh when the app reopens. Challenge reminders share the 64-slot limit: up to 30 reminders leave 33 interval alerts plus completion. Keep all scheduling on the serial `WorkoutAlerts` queue and always preserve the completion slot. Live Activities have an eight-hour system limit. Simulator checks do not establish physical-device notification audio or haptic behavior.
 
 ## Source map
 
 | Location | Responsibility |
 | --- | --- |
+| `Tempo/Core/Challenge*.swift`, `Tempo/App/ChallengeCatalogStore.swift`, `Tempo/UI/Challenge*.swift` | Remote catalog, fixed-calendar enrollments, milestones, reminders, and challenge UI |
+| `backend/src/challenge*.ts`, `backend/dashboard/challenges.js`, `backend/CHALLENGES.md` | Public catalog, separate catalog storage, owner editor and publishing contract |
+| `Tempo/Core/BackgroundIO.swift` | Background file worker and ordered asynchronous transactions |
 | `Tempo/Core/Routine.swift`, `RoutineFileStore.swift` | Routine models, validation, atomic JSON persistence |
 | `Tempo/Core/WorkoutTimeline.swift`, `WorkoutCues.swift` | Deterministic timer, deadline reconciliation, cue scheduling |
 | `Tempo/Core/WorkoutHistory.swift` | History records, active checkpoint, deduplication, persistence |
@@ -46,6 +65,7 @@ Local notifications provide interval and completion alerts while the app is susp
 | `Tempo/App/FeatureRequestSetup.swift` | Production wiring and debug-only UI-test sender |
 | `Tempo/UI/` | SwiftUI screens and shared styling in `Theme.swift` |
 | `scripts/generate_project.py` | Xcode project, app icon, and WAV generation |
+| `scripts/generate_exercise_icons.py`, `scripts/exercise_icon_library.py` | Original exercise vectors and catalog; generates `ExerciseIcon.swift`, shared assets, backend metadata, SVGs and library guide |
 | `Tests/TempoCoreTests/`, `TempoUITests/` | Core and simulator UI tests |
 | `backend/src/submit.ts`, `storage.ts`, `handler.ts` | Server validation, conditional DynamoDB writes, Lambda wiring |
 | `backend/lib/feedback-stack.ts` | CDK API, Lambda, table, runtime permissions, alarm |
@@ -62,6 +82,38 @@ Production routines are in Application Support at `Tempo/routines.json`. History
 The request draft is `Tempo/feature-request-draft.json`. It is excluded from backup and uses iOS file protection. Before the first network call, the composer saves the exact payload and a random UUID v4. While a submission is pending or uncertain, fields stay locked and retries reuse that saved payload and ID, even after relaunch or an app update. A matching `202` receipt clears the draft. Discard removes the local copy and does not retract anything already received by the backend.
 
 If saving the pending payload fails, do not send. If the saved draft cannot be decoded, preserve it until the user explicitly discards it. Do not regenerate an ID for an uncertain retry, edit a pending payload in place, or show success without checking the receipt's ID and status.
+
+### Concurrency and disk I/O
+
+Observable stores and workout/UI controls are `@MainActor`. `BackgroundIO` performs file reads, validation/JSON encoding and atomic writes on a private serial dispatch queue. `PersistenceQueue` serializes whole read/modify/save transactions across `await` points; actors alone do not prevent reentrancy. Do not replace either with main-thread disk calls, unstructured detached saves, semaphores, or `DispatchQueue.sync` on the UI thread.
+
+Startup awaits routines, history and the request draft before showing interactive screens. Routine edits and challenge enrollment/reminder/stop changes commit their visible state only after a successful write. Workout checkpoints and finishes queue in order, retaining failed saves in memory for Retry. Closing a workout stops it explicitly and awaits queued history writes before dismissing; do not defer the final record to the presentation binding's animation callback. Outbox reads and acknowledgments use the same transaction queue; a network call requires a durable event, and acknowledgments cannot overwrite newer workouts. Request autosaves precede pending-payload saves and discard, preserving immutable retries.
+
+App backgrounding requests finite iOS background time to drain pending persistence and alert changes; it does not keep the timer running indefinitely or guarantee a save after force termination. Tone playback/session state belongs to a separate actor. Speech synthesis control stays on the main actor; copied speech buffers, cache files and timeout cleanup use file queues. Live Activity operations serialize cleanup/update/end; a private session exclusively owns the non-Sendable ActivityKit handle and accepts Sendable content snapshots. Network clients use asynchronous URLSession calls and non-main async methods.
+
+Shared build settings enable complete Swift concurrency checking. Keep mutable UI state on the main actor and use `Sendable` value snapshots for background work. Tests in `BackgroundIOTests` cover main-actor responsiveness during blocked storage, save ordering/cancellation, discard and save-before-send; `ChallengeActivityTests` includes cancellation during asynchronous persistence and an event arriving during an empty queue read.
+
+## Daily challenges
+
+See [backend/CHALLENGES.md](backend/CHALLENGES.md) for the catalog and publishing workflow. `GET /v1/challenges` is a separate public handler with `GetItem` restricted to the `published` document in a separate protected catalog table. The owner dashboard supports drafts, schedule previews, publishing and unpublishing after its initial rollout; additional plans need no code change, deployment, or app update. Both production stacks deployed successfully on 2026-12-06. The public catalog and production dashboard configuration were verified, along with anonymous/invalid-token rejection and IAM-invoked deployed draft/publish/conflict/unpublish checks. The synthetic challenge was removed; the two starter plans remain published. Existing resource identities, catalog deletion protection, and point-in-time recovery were verified. Browser sign-in/publishing remains a manual acceptance check. Pass `dashboardTable`, `challengeTable`, and `metricsTable` on dashboard deployments; obtain all three from actual API stack outputs. Catalog writes atomically update `owner` and `published` documents with a revision condition. The challenge-admin role has `GetItem` for `owner` and `PutItem` for `owner`/`published`, no request-table access. Public reads cannot access drafts. Preserve all existing data tables, request permissions, and the owner Cognito pool.
+
+The dashboard supports `stepSeconds` for targets in configurable increments, spread across the ramp while reserving the maximum for the final plateau. New drafts default to 5 seconds; omitted steps default to 1 for legacy compatibility. Preview and publication share one generator. See `backend/CHALLENGES.md` for the formula and capped/short-plan cases.
+
+The user chose a **fixed calendar**. Missed days stay incomplete and progression continues. Initial wall-sit and plank plans start at 10 seconds and reach 60 seconds only on days 21–30. Badges independently reward completing calendar days 1, 10, 20, and 30; they are not streak or workout-count rewards.
+
+Joined definitions are immutable snapshots stored with progress in `Tempo/history.json`, alongside ordinary history. Their timezone is pinned at joining. Full, unskipped workouts must start and finish on the scheduled day. Recovery uses the actual finish deadline. Completion is idempotent, history deletion preserves badges, and stopping preserves progress. Never reset or silently replace unreadable challenge/history data.
+
+After joining, offer an opt-in daily reminder with a time picker. Schedule one aggregate reminder per day, for up to 30 upcoming days, never beyond the challenge end. Refresh on foregrounding, completing, joining, stopping, or changing preferences. Reminders and workout alerts must share the notification budget. UI tests use a debug-only synthetic catalog and isolated history; `-preserve-routines` also preserves challenge progress, and `-challenge-catalog-offline` simulates catalog failure.
+
+### Challenge activity reporting
+
+See [backend/REPORTING.md](backend/REPORTING.md). New enrollments atomically enqueue a join in the history archive; newly earned configured badge days enqueue milestone events alongside progress. Legacy enrollments never backfill or report. The durable queue sends only after a successful save, accepts only a matching receipt, and persists acknowledgment. Foreground retries reuse the same payload; backgrounding cancels sending. UI tests always inject a fake activity sender. Preserve the outbox when changing history/progress, and never send tests to production.
+
+`POST /v1/challenge-events` atomically inserts a dedup record and updates counters in separate protected event/metric tables. Milestones require a matching join/declared badge day. The writer has bounded write/check permissions with `ReturnValues = NONE`. Reports use an independent Scan-only aggregate role behind the existing owner JWT/group gate; no raw enrollment IDs are returned. Counts are client-reported enrollments, not unique people or verified exercise. Do not add name/email/device IDs or log event content. The join screen and settings disclose reporting.
+
+Reporting and step time deployed successfully to both production stacks on 2026-12-06. Verification: 67 core tests, 133 backend tests, three challenge simulator tests, runtime audit, and 26 live API/handler checks passed. Existing resource identities were preserved and synthetic data was removed. Safari UI/login remains manual; IAM-invoked checks are not browser authentication. The verification simulator is updated in UI-test mode (fake reporting), while no app-store release or Git merge has occurred.
+
+Keep **all three** dashboard contexts (`dashboardTable`, `challengeTable`, `metricsTable`) on deployments after rollout, obtaining names from actual public stack outputs. Omitting a context disables/removes its feature. Events have no TTL because delayed retries must remain deduplicated. Only new app installations/updates can emit activity; deploying AWS alone does not update phones.
 
 ## Building and checking the app
 
@@ -92,7 +144,13 @@ UI tests use `-ui-testing`, isolated routine/history files, and a debug-only fak
 
 For UI edits, inspect actual simulator screenshots, not just compilation results. Tests attach screenshots to the `.xcresult` bundle; export with `xcrun xcresulttool export attachments --path <result> --output-path <directory>`. Keep useful design captures under `design/`. The details input is a multiline `TextField`. Use accessibility identifiers and dismiss the keyboard between fields when UI-test taps would otherwise hit the keyboard.
 
-Last verified baseline: **44 core tests**, the form validation/success and relaunch/retry UI checks, and a spoken-cue/history regression check passed. The full historical UI suite was not rerun for every small edit. Run checks appropriate to the change and report their scope accurately.
+Last verified app concurrency pass: **82 core tests**, also under Thread Sanitizer, and **23 unique iPhone UI scenarios** across the initial run and targeted fix reruns. **Nine UI scenarios** ran under Thread Sanitizer without reported races. Earlier baseline checks covered **75 core tests under Address Sanitizer**, **133 backend tests/synthesis**, and **11 representative iPad UI scenarios**; those broader checks were not repeated for the threading refactor. Positive and negative checks cover routines, timers, history, challenges, requests, validation, offline recovery, stop/rejoin, corrupt saves, consecutive workouts and orientation. See [TEST_REPORT.md](TEST_REPORT.md) for exact run accounting and simulator diagnostics. Physical notification audio, Focus and haptics remain manual checks.
+
+### Regression tests and corrupt data
+
+See [TEST_REPORT.md](TEST_REPORT.md) for the current broad regression pass and limitations. `RobustnessTests` covers extreme saved values, invalid catalog responses and deterministic timer action sequences; `RobustnessUITests` covers validation, discard, offline catalog recovery, stop/rejoin and unreadable history. The `-corrupt-history-fixture` flag is debug-only, requires `-ui-testing`, and writes only the isolated test archive. Never use it on the user's normal installation. Read challenge enrollment/error state in `ChallengeProgressView.body` outside `TimelineView` so observable changes update controls immediately; periodic calendar refresh alone is insufficient. An unreadable history must not display a zero-workout summary or an empty-history prompt. Duration display must clamp out-of-range floating-point values before conversion to `Int`. Preserve files rejected for invalid dates, preparation ranges or impossible saved deadlines.
+
+Run simulator UI suites sequentially on this machine. Scroll routine cards completely above the fixed Create button before tapping; accessibility existence alone does not imply a visible target. If filtered SwiftPM discovery is terminated by signature validation, use the documented full-suite command; do not disable signing checks.
 
 ### Installing on a physical device
 
@@ -131,7 +189,7 @@ Swift validation counts `unicodeScalars`, corresponding to the server's `Array.f
 A new submission or duplicate retry returns only `202 {"requestId":"...","status":"received"}`. Never return an old request or email to a caller. See [backend/README.md](backend/README.md) for error statuses.
 
 - The API currently has **no user authentication**: API Gateway authorization is `NONE`. Email is not an authenticated identity. The endpoint cannot prove that a caller is Tempo.
-- There are no public reads, edits, or deletes. Owner review uses AWS IAM. Authorized account administrators and deployment identities may also have access; this is not cryptographic isolation from AWS administrators.
+- Feature requests have no public reads, edits, or deletes. Owner review uses AWS IAM or the authenticated owner dashboard. Authorized account administrators and deployment identities may also have access; this is not cryptographic isolation from AWS administrators.
 - The Lambda's data permission is `dynamodb:PutItem` on its own table, with `dynamodb:ReturnValues = NONE`. This also restricts old values from conditional failures. Preserve both that IAM condition and the handler's conditional `attribute_not_exists` write. `PutItem` alone is not an immutability guarantee if the handler were compromised.
 - Do not log request content, email, client headers, IPs, or SDK exceptions. Application write failures use a static marker. API access logs are disabled; Lambda logs expire after 30 days.
 - DynamoDB encryption, point-in-time recovery, retention on stack deletion, and deletion protection are enabled. Preserve user data. Do not remove a retained table merely to unblock deployment; inspect its provenance and contents first and resolve any real-data deletion with the owner.
@@ -140,7 +198,7 @@ A new submission or duplicate retry returns only `202 {"requestId":"...","status
 
 ### Owner dashboard
 
-See [backend/DASHBOARD.md](backend/DASHBOARD.md) for setup and operation. The new `TempoFeatureRequests-STAGE-Dashboard` stack is enabled only with `-c dashboardTable=EXISTING_TABLE_NAME`; select this stack explicitly when deploying it. It imports the table by name and must never replace the production submission stack/table. The dashboard deployed successfully in Ohio on 2026-11-26 at https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/. The reviewed Cognito policy is applied (default version v5). The owner account is confirmed and enabled, and its `TempoOwners` membership was verified. The first login was denied because the group was empty; membership is now assigned, and the owner must sign in again to obtain a token with that group. Successful dashboard access after this change remains to be confirmed. Live anonymous/invalid-token checks passed, and IAM-invoked deployed-handler tests passed for group rejection, listing, status updates and stale edits; the temporary sample row was removed.
+See [backend/DASHBOARD.md](backend/DASHBOARD.md) for setup and operation. The new `TempoFeatureRequests-STAGE-Dashboard` stack is enabled only with `-c dashboardTable=EXISTING_TABLE_NAME`; select this stack explicitly when deploying it. It imports the table by name and must never replace the production submission stack/table. The dashboard first deployed in Ohio on 2026-11-26 and was updated with challenge management on 2026-12-06 at https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/. The reviewed Cognito policy is applied (default version v5). The owner account is confirmed and enabled, and its `TempoOwners` membership was verified. The first login was denied because the group was empty; membership is now assigned, and the owner must sign in again to obtain a token with that group. Successful dashboard access after this change remains to be confirmed. Live anonymous/invalid-token checks passed, and IAM-invoked deployed-handler tests passed for group rejection, listing, status updates and stale edits; the temporary sample row was removed.
 
 The website is served by a separate Lambda/HTTP API. Its role has no data access. Cognito uses a closed username pool, required authenticator TOTP MFA, authorization-code PKCE, and administrator-only recovery. Only access tokens with exact `TempoOwners` membership may invoke admin storage; API Gateway verifies JWT issuer/client/expiry and the `openid` scope. Owner accounts must be created deliberately with invitations suppressed; do not send emails or retrieve owner credentials. The owner enrolls MFA manually.
 
@@ -165,7 +223,7 @@ npm run check
 npm audit --omit=dev
 ```
 
-`check` compiles TypeScript, bundles Lambda, runs tests, and synthesizes CDK. The last verified baseline is **93 tests**. Tests cover validation, required email, conditional writes, cold-start loading of the bundle, and infrastructure permissions.
+`check` compiles TypeScript, bundles Lambda, runs tests, and synthesizes CDK. The latest verified baseline is **138 tests**. Tests cover validation, required email, conditional writes, challenge publishing/reporting, cold-start loading of the bundle, artwork routes, and infrastructure permissions.
 
 The bundler is `esbuild-wasm`: native esbuild was killed on the original machine. Lambda is a bundled CommonJS artifact with its own `dist/lambda/package.json`; retain the cold-start test. CDK has a documented build-only `minimatch` advisory, absent from the Lambda bundle. Do not blindly run `npm audit fix --force`: the suggested downgrade previously broke CDK. Respect any configured dependency release-age delay rather than overriding it. npm may also warn about the pinned Smithy version’s custom-logger redaction bug; this backend has no custom AWS SDK logger. Reassess dependency upgrades separately and do not introduce request logging.
 
@@ -181,6 +239,7 @@ The deployed environment uses the local CLI profile **`tempo`** and **`us-east-2
 | Managed deployment/boundary policy | `TempoFeedbackDeploymentBoundary` |
 | Bootstrap version parameter | `/cdk-bootstrap/tempofb/version` |
 | Public submission URL | `https://b9rd3v0sc5.execute-api.us-east-2.amazonaws.com/v1/feature-requests` |
+| Public challenge catalog | `https://b9rd3v0sc5.execute-api.us-east-2.amazonaws.com/v1/challenges` |
 
 The URL is public, not a secret. Verify it against stack outputs before changing clients. `FeatureRequestClient.endpoint` contains the app's URL. Physical table/role names are generated; obtain them from CloudFormation rather than inventing names or relying on an old failed deployment.
 

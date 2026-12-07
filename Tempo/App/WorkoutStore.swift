@@ -97,6 +97,47 @@ final class WorkoutStore {
 
     var challenges: [ChallengeEnrollment] { archive.challenges ?? [] }
     var reminderPreference: ChallengeReminderPreference { archive.challengeReminder ?? ChallengeReminderPreference() }
+    var inactivityReminderEnabled: Bool { archive.inactivityReminder?.enabled ?? false }
+
+    private var inactivityDelay: TimeInterval {
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("-ui-testing") && args.contains("-inactivity-reminder-fast") { return 20 }
+        #endif
+        return InactivityReminderPreference.delay
+    }
+
+    @discardableResult
+    func setInactivityReminder(enabled: Bool, now: Date = Date()) async -> Bool {
+        guard isLoaded, !loadFailed else { return false }
+        return await transactions.enqueue { [self] in
+            var updated = archive
+            updated.inactivityReminder = .init(enabled: enabled, lastActiveAt: enabled ? now : nil)
+            guard await persist(updated) else { return false }
+            refreshInactivityReminder(now: now)
+            return true
+        }.value
+    }
+
+    func recordAppActivity(now: Date = Date()) async {
+        guard isLoaded else { return }
+        // Replace the pending nudge immediately. Its stable OS request survives
+        // termination during the disk save, and the deadline never stays stale
+        // just because storage is full. Enabling still requires a durable save.
+        let current = InactivityReminderPreference(enabled: inactivityReminderEnabled && !loadFailed, lastActiveAt: now)
+        alerts.setInactivityReminder(current.scheduledDate(now: now, delay: inactivityDelay))
+        await transactions.enqueue { [self] in
+            guard inactivityReminderEnabled, !loadFailed else { return }
+            var updated = archive
+            updated.inactivityReminder?.recordActivity(at: now)
+            guard await persist(updated) else { return }
+            refreshInactivityReminder(now: now)
+        }.value
+    }
+
+    private func refreshInactivityReminder(now: Date) {
+        alerts.setInactivityReminder(archive.inactivityReminder?.scheduledDate(now: now, delay: inactivityDelay))
+    }
 
     @discardableResult
     func join(_ challenge: ChallengeDefinition) async -> UUID? {

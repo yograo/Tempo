@@ -1,6 +1,6 @@
 # Tempo: guide for coding agents
 
-Last reviewed: 2026-12-06. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
+Last reviewed: 2026-12-07. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
 
 ## Start here
 
@@ -54,6 +54,7 @@ Local notifications provide interval and completion alerts while the app is susp
 | `Tempo/Core/Challenge*.swift`, `Tempo/App/ChallengeCatalogStore.swift`, `Tempo/UI/Challenge*.swift` | Remote catalog, fixed-calendar enrollments, milestones, reminders, and challenge UI |
 | `backend/src/challenge*.ts`, `backend/dashboard/challenges.js`, `backend/CHALLENGES.md` | Public catalog, separate catalog storage, owner editor and publishing contract |
 | `Tempo/Core/BackgroundIO.swift` | Background file worker and ordered asynchronous transactions |
+| `Tempo/Core/InactivityReminder.swift` | Optional 72-hour inactivity reminder state and shared notification-slot allocation |
 | `Tempo/Core/Routine.swift`, `RoutineFileStore.swift` | Routine models, validation, atomic JSON persistence |
 | `Tempo/Core/WorkoutTimeline.swift`, `WorkoutCues.swift` | Deterministic timer, deadline reconciliation, cue scheduling |
 | `Tempo/Core/WorkoutHistory.swift` | History records, active checkpoint, deduplication, persistence |
@@ -105,11 +106,17 @@ Joined definitions are immutable snapshots stored with progress in `Tempo/histor
 
 After joining, offer an opt-in daily reminder with a time picker. Schedule one aggregate reminder per day, for up to 30 upcoming days, never beyond the challenge end. Refresh on foregrounding, completing, joining, stopping, or changing preferences. Reminders and workout alerts must share the notification budget. UI tests use a debug-only synthetic catalog and isolated history; `-preserve-routines` also preserves challenge progress, and `-challenge-catalog-offline` simulates catalog failure.
 
+### Inactivity reminders
+
+Workout settings offers a separate opt-in reminder after 72 hours without opening Tempo. It defaults off and requests notification permission when enabled. Store the preference and last activity date in the optional `WorkoutArchive.inactivityReminder` field; older archives decode with it absent. Startup and foreground transitions reset the deadline. Schedule one nonrepeating local notification with stable ID `tempo-inactivity`; a return clears any delivered nudge and replaces the deadline, while disabling cancels it. Never repeat an expired deadline without another visit. Recency is local and is not uploaded.
+
+All notifications use the existing serial `WorkoutAlerts` queue and `WorkoutNotificationBudget`. Reserve workout completion first, then one inactivity slot and challenge reminders. With 30 daily reminders plus inactivity, 32 interval alerts plus completion fit. Replace the stable inactivity request without first deleting it while rebuilding workout alerts, so interruption during a save does not lose the nudge. `-inactivity-reminder-fast` shortens the delay to 20 seconds only in DEBUG with `-ui-testing`; never pass it to a normal phone launch.
+
 ### Challenge activity reporting
 
 See [backend/REPORTING.md](backend/REPORTING.md). New enrollments atomically enqueue a join in the history archive; newly earned configured badge days enqueue milestone events alongside progress. Legacy enrollments never backfill or report. The durable queue sends only after a successful save, accepts only a matching receipt, and persists acknowledgment. Foreground retries reuse the same payload; backgrounding cancels sending. UI tests always inject a fake activity sender. Preserve the outbox when changing history/progress, and never send tests to production.
 
-`POST /v1/challenge-events` atomically inserts a dedup record and updates counters in separate protected event/metric tables. Milestones require a matching join/declared badge day. The writer has bounded write/check permissions with `ReturnValues = NONE`. Reports use an independent Scan-only aggregate role behind the existing owner JWT/group gate; no raw enrollment IDs are returned. Counts are client-reported enrollments, not unique people or verified exercise. Do not add name/email/device IDs or log event content. The join screen and settings disclose reporting.
+`POST /v1/challenge-events` atomically inserts a dedup record and updates counters in separate protected event/metric tables. Milestones require a matching join/declared badge day. The writer has bounded write/check permissions with `ReturnValues = NONE`. Reports use an independent Scan-only aggregate role behind the existing owner JWT/group gate; no raw enrollment IDs are returned. Counts are client-reported enrollments, not unique people or verified exercise. Do not add name/email/device IDs or log event content. Workout settings discloses reporting; the challenge preview omits that paragraph at the user's request.
 
 Reporting and step time deployed successfully to both production stacks on 2026-12-06. Verification: 67 core tests, 133 backend tests, three challenge simulator tests, runtime audit, and 26 live API/handler checks passed. Existing resource identities were preserved and synthetic data was removed. Safari UI/login remains manual; IAM-invoked checks are not browser authentication. The verification simulator is updated in UI-test mode (fake reporting), while no app-store release or Git merge has occurred.
 

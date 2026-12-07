@@ -36,6 +36,7 @@ struct WorkoutArchive: Codable, Sendable {
     var active: SavedWorkout?
     var challenges: [ChallengeEnrollment]? = nil
     var challengeReminder: ChallengeReminderPreference? = nil
+    var inactivityReminder: InactivityReminderPreference? = nil
     var pendingChallengeEvents: [ChallengeActivityEvent]? = nil
 
     mutating func addChallenge(_ enrollment: ChallengeEnrollment) {
@@ -82,6 +83,7 @@ struct WorkoutHistoryFileStore: Sendable {
               archive.challenges?.allSatisfy(\.isValid) ?? true,
               Set((archive.challenges ?? []).map(\.id)).count == (archive.challenges ?? []).count,
               archive.challengeReminder?.isValid ?? true,
+              archive.inactivityReminder?.isValid ?? true,
               archive.pendingChallengeEvents?.allSatisfy(\.isValid) ?? true,
               Set((archive.pendingChallengeEvents ?? []).map(\.id)).count == (archive.pendingChallengeEvents ?? []).count else {
             throw CocoaError(.fileReadCorruptFile)

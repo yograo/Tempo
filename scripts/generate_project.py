@@ -8,9 +8,11 @@ import struct
 import wave
 import zlib
 from generate_exercise_icons import generate as generate_exercise_icons
+from generate_app_information import generate_app_information
 
 ROOT = Path(__file__).resolve().parent.parent
 generate_exercise_icons()
+generate_app_information()
 objects = {}
 
 def ident(key):
@@ -49,12 +51,13 @@ for name, folder, is_test in [("Tempo", "Tempo", False), ("TempoActivity", "Temp
     if not is_test:
         files += sorted((ROOT / "Shared").glob("*.swift"))
         files += [ROOT / "Shared/ExerciseIcons.xcassets"]
+        files += [ROOT / folder / "PrivacyInfo.xcprivacy"]
     if not is_test and not is_widget:
         files += [ROOT / "Tempo/Resources/Assets.xcassets"]
         files += [ROOT / f"Tempo/Resources/{tone}.wav" for tone in ("countdown", "transition", "complete")]
     for file in files:
         path = str(file.relative_to(ROOT))
-        kind = "sourcecode.swift" if file.suffix == ".swift" else "folder.assetcatalog" if file.suffix == ".xcassets" else "audio.wav"
+        kind = "sourcecode.swift" if file.suffix == ".swift" else "folder.assetcatalog" if file.suffix == ".xcassets" else "text.xml" if file.suffix == ".xcprivacy" else "audio.wav"
         key = name + path if path.startswith("Shared/") else path
         ref = add(key, isa="PBXFileReference", lastKnownFileType=kind, path=path, sourceTree="SOURCE_ROOT")
         references.append(ref)
@@ -70,8 +73,9 @@ for name, folder, is_test in [("Tempo", "Tempo", False), ("TempoActivity", "Temp
     settings = {
         "PRODUCT_BUNDLE_IDENTIFIER": "com.yograo.tempo.uitests" if is_test else "com.yograo.tempo.activity" if is_widget else "com.yograo.tempo",
         "PRODUCT_NAME": "$(TARGET_NAME)", "GENERATE_INFOPLIST_FILE": "YES", "SWIFT_VERSION": "5.0", "SWIFT_STRICT_CONCURRENCY": "complete",
-        "TARGETED_DEVICE_FAMILY": "1,2", "CODE_SIGN_STYLE": "Automatic", "CURRENT_PROJECT_VERSION": "2",
+        "TARGETED_DEVICE_FAMILY": "1,2", "CODE_SIGN_STYLE": "Automatic", "CURRENT_PROJECT_VERSION": "3",
         "MARKETING_VERSION": "1.1", "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
+        "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
     }
     dependencies = []
     if is_test:

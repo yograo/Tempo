@@ -15,7 +15,7 @@ final class ChallengeActivityTests: XCTestCase {
             outcome: outcome, challengeWorkout: .init(enrollmentID: entry.id, day: day))
     }
     func testJoinAndIndependentMilestonesEnqueueOnceAndSurviveRelaunch() throws {
-        let entry = enrollment(); var archive = WorkoutArchive()
+        let entry = enrollment(); var archive = WorkoutArchive(challengeReportingEnabled: true)
         archive.addChallenge(entry); archive.addChallenge(entry)
         for day in [1, 10, 20, 30] {
             let workout = record(entry, day: day)
@@ -37,7 +37,7 @@ final class ChallengeActivityTests: XCTestCase {
         XCTAssertEqual(archive.pendingChallengeEvents, [])
     }
     func testOnlyConfiguredNewBadgesReportAndInvalidWorkoutsDoNot() {
-        let entry = enrollment(badges: [2, 15]); var archive = WorkoutArchive(); archive.addChallenge(entry)
+        let entry = enrollment(badges: [2, 15]); var archive = WorkoutArchive(challengeReportingEnabled: true); archive.addChallenge(entry)
         archive.finish(record(entry, day: 1)); archive.finish(record(entry, day: 2, skipped: 1))
         archive.finish(record(entry, day: 2, outcome: .endedEarly))
         XCTAssertEqual(archive.pendingChallengeEvents?.count, 1)
@@ -45,7 +45,7 @@ final class ChallengeActivityTests: XCTestCase {
         XCTAssertEqual(archive.pendingChallengeEvents?.compactMap(\.day), [2, 15])
     }
     func testLegacyEnrollmentsNeverBackfillOrReportSubsequentProgress() throws {
-        let entry = enrollment(); var archive = WorkoutArchive(challenges: [entry])
+        let entry = enrollment(); var archive = WorkoutArchive(challenges: [entry], challengeReportingEnabled: true)
         archive.finish(record(entry, day: 1))
         archive = try JSONDecoder().decode(WorkoutArchive.self, from: JSONEncoder().encode(archive))
         archive.finish(record(entry, day: 10))
@@ -54,7 +54,7 @@ final class ChallengeActivityTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(WorkoutArchive.self, from: Data("{\"records\":[]}".utf8)).pendingChallengeEvents)
     }
     func testRecoveredMilestoneReportsActualFinishRatherThanUploadTimeAndNoPrivateFields() throws {
-        let entry = enrollment(); var archive = WorkoutArchive(); archive.addChallenge(entry)
+        let entry = enrollment(); var archive = WorkoutArchive(challengeReportingEnabled: true); archive.addChallenge(entry)
         let workout = record(entry, day: 1); archive.finish(workout)
         let event = try XCTUnwrap(archive.pendingChallengeEvents?.last)
         XCTAssertEqual(event.occurredAt, "2026-12-06T12:00:16.000Z")
@@ -70,6 +70,52 @@ final class ChallengeActivityTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: file.url) }
         try data.write(to: file.url)
         XCTAssertThrowsError(try file.load()); XCTAssertEqual(try Data(contentsOf: file.url), data)
+    }
+    func testSharingDefaultsOffAndLocalProgressStillWorks() throws {
+        var archive = try JSONDecoder().decode(WorkoutArchive.self, from: Data("{\"records\":[]}".utf8))
+        let entry = enrollment()
+        XCTAssertFalse(archive.sharesChallengeActivity)
+        archive.addChallenge(entry)
+        archive.finish(record(entry, day: 1))
+        XCTAssertNil(archive.pendingChallengeEvents)
+        XCTAssertEqual(archive.records.count, 1)
+        XCTAssertEqual(archive.challenges?.first?.earnedBadges, [1])
+        XCTAssertEqual(archive.challenges?.first?.reportsActivity, false)
+    }
+
+    func testOptInNeverBackfillsExistingEnrollmentsOrOldQueuedActivity() throws {
+        let old = enrollment()
+        var archive = WorkoutArchive(challengeReportingEnabled: true)
+        archive.addChallenge(old)
+        archive.finish(record(old, day: 1))
+        // Simulate an archive from before consent was introduced.
+        archive.challengeReportingEnabled = nil
+        archive.setChallengeReporting(true)
+        archive.finish(record(old, day: 10))
+        XCTAssertEqual(archive.pendingChallengeEvents, [])
+        XCTAssertEqual(archive.challenges?.first?.earnedBadges, [1, 10])
+        let new = enrollment()
+        archive.addChallenge(new)
+        XCTAssertEqual(archive.pendingChallengeEvents?.map(\.enrollmentId), [new.id.uuidString.lowercased()])
+        let restored = try JSONDecoder().decode(WorkoutArchive.self, from: JSONEncoder().encode(archive))
+        XCTAssertTrue(restored.sharesChallengeActivity)
+    }
+
+    func testOptOutClearsQueuePreservesProgressAndDoesNotResumeOldEnrollment() {
+        let entry = enrollment()
+        var archive = WorkoutArchive(challengeReportingEnabled: true)
+        archive.addChallenge(entry)
+        archive.finish(record(entry, day: 1))
+        let records = archive.records
+        archive.setChallengeReporting(false)
+        XCTAssertFalse(archive.sharesChallengeActivity)
+        XCTAssertEqual(archive.pendingChallengeEvents, [])
+        XCTAssertEqual(archive.records, records)
+        XCTAssertEqual(archive.challenges?.first?.earnedBadges, [1])
+        archive.setChallengeReporting(true)
+        archive.finish(record(entry, day: 10))
+        XCTAssertEqual(archive.pendingChallengeEvents, [])
+        XCTAssertEqual(archive.challenges?.first?.earnedBadges, [1, 10])
     }
     func testClientRequiresMatchingReceiptAndUsesMinimalPost() async throws {
         let event = ChallengeActivityEvent(enrollment: enrollment())

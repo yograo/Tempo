@@ -10,6 +10,8 @@ Historical production verification (before challenge management): 93 automated t
 
 ## Architecture and access
 
+The same website Lambda also serves the public Tempo app website under `/tempo/`, with separate privacy/support pages and a configurable future App Store download link. The owner dashboard stays at `/`. See [PUBLIC_SITE.md](PUBLIC_SITE.md) for assets, contact configuration and deployment checks. Backend builds now also require Python 3.9 or later.
+
 The optional `TempoFeatureRequests-STAGE-Dashboard` stack contains:
 
 - A separate API Gateway HTTP API with HTTPS website and admin routes on the same origin.
@@ -23,7 +25,7 @@ When `challengeTable` names the separately deployed catalog table, a third Lambd
 
 All roles use the existing deployment permissions boundary. The original public submission Lambda keeps its conditional, write-only `PutItem` grant. AWS administrators and identities with existing IAM table access retain that access; the dashboard is not isolation from your AWS account administrators.
 
-The website and admin responses use `Cache-Control: no-store`; no customer data or tokens are stored in browser persistent storage. A one-time PKCE verifier/state transaction is kept in session storage until callback processing. The short-lived access token stays in memory for at most ten minutes; refresh and ID tokens are discarded. Reloading requires signing in again (Cognito can reuse its login session). Sign-out clears local data and ends the Cognito browser session. API Gateway validates JWTs offline: sign-out, group removal, disabling a user or Cognito token revocation does **not** instantly invalidate an already-issued access token; allow up to ten minutes for expiry. For urgent containment, disable the admin routes/Lambda as an AWS administrator.
+The owner website and admin responses use `Cache-Control: no-store`; no customer data or tokens are stored in browser persistent storage. A one-time PKCE verifier/state transaction is kept in session storage until callback processing. The short-lived access token stays in memory for at most ten minutes; refresh and ID tokens are discarded. Reloading requires signing in again (Cognito can reuse its login session). Sign-out clears local data and ends the Cognito browser session. API Gateway validates JWTs offline: sign-out, group removal, disabling a user or Cognito token revocation does **not** instantly invalidate an already-issued access token; allow up to ten minutes for expiry. For urgent containment, disable the admin routes/Lambda as an AWS administrator.
 
 Customer text is rendered with `textContent`, never HTML. A strict Content Security Policy, no-referrer policy, frame blocking and MIME protections are served with every asset. There are no cross-origin admin API grants, cookie-based API sessions, browser analytics, or payload/access logs. Challenge activity is reported by the app through its separate event endpoint. Application failures log only `feature_request_admin_failed`.
 
@@ -130,3 +132,7 @@ Direct Lambda checks exercise the deployed role and storage but do not establish
 After the reporting rollout, every dashboard deployment must also pass `-c metricsTable="$TEMPO_METRICS_TABLE"` using the public stack's `ChallengeMetricsTableName`, alongside `dashboardTable` and `challengeTable`. Omitting a context disables its section and removes its routes. The synthetic preview includes example aggregate counts. Automated Safari interaction remains unavailable under the earlier browser policy restriction, so interactive Reports rendering/sign-in needs manual acceptance.
 
 Reporting and Step time were deployed successfully on 2026-12-06. Both stacks are `UPDATE_COMPLETE`; 133 backend tests and 26 live API/handler checks passed. Synthetic verification data was removed. The report/editor assets are live; interactive Safari login/layout still requires manual acceptance. See [REPORTING.md](REPORTING.md#reporting-and-step-time-rollout-2026-12-06) for full validation and app rollout limits.
+
+## Public Tempo site (2026-12-17)
+
+[Public app information](https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/tempo/index.html), privacy and support are deployed through the existing website Lambda. `/tempo` redirects to the homepage. Six new routes and their invoke permissions were added; all existing data/auth resources and admin permissions were preserved. The subsequent animated app preview required only a website-code update. The final backend passes 146 tests/synthesis and 54 read-only live checks. The real App Store link remains unconfigured. See [PUBLIC_SITE.md](PUBLIC_SITE.md) and [release validation](../release/VALIDATION.md).

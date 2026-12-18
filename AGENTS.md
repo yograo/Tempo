@@ -1,6 +1,6 @@
 # Tempo: guide for coding agents
 
-Last reviewed: 2026-12-07. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
+Last reviewed: 2026-12-17. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
 
 ## Start here
 
@@ -18,7 +18,7 @@ Tempo is a native SwiftUI exercise timer for iPhone and iPad, targeting iOS 17+.
 - Routines contain exercise and rest intervals, support activity icons, and persist locally. New steps reuse the previous duration for their kind. Canceling an edit must not change those defaults.
 - A workout starts with six seconds of preparation. Restart includes preparation again. The first exercise keeps its full duration.
 - The workout screen supports portrait and both landscape orientations, following device rotation without restarting or pausing the timer. Portrait stacks the timer and controls; landscape places them side by side. Returning to the library restores portrait. The timer keeps the screen awake while active.
-- Spoken cues are on by default, can be disabled in Workout settings, and fall back to tones. Muting also silences scheduled workout alerts.
+- Spoken cues are on by default, can be disabled in Workout settings, and fall back to tones. Rest-start cues include the next exercise name, looking past consecutive rests and omitting the preview after the final exercise. Foreground speech and generated notification speech use the same routine-aware cue. Muting also silences scheduled workout alerts.
 - The timer continues across backgrounding and locking by reconciling deadlines when execution resumes. Do not replace this with decrementing a counter every second or silent audio to keep the process alive.
 - History records finished and early-ended workouts, actual active workout time, and skipped intervals. Active time includes rest but excludes preparation, pauses, and skipped time. Completion is recorded once, including recovery after termination.
 - **Help shape Tempo** is the first section in **Workout settings**, above Audio. It opens **Request a feature**.
@@ -114,7 +114,7 @@ All notifications use the existing serial `WorkoutAlerts` queue and `WorkoutNoti
 
 ### Challenge activity reporting
 
-See [backend/REPORTING.md](backend/REPORTING.md). New enrollments atomically enqueue a join in the history archive; newly earned configured badge days enqueue milestone events alongside progress. Legacy enrollments never backfill or report. The durable queue sends only after a successful save, accepts only a matching receipt, and persists acknowledgment. Foreground retries reuse the same payload; backgrounding cancels sending. UI tests always inject a fake activity sender. Preserve the outbox when changing history/progress, and never send tests to production.
+See [backend/REPORTING.md](backend/REPORTING.md). **Share challenge activity** in Workout settings is optional and defaults off, including archives without the new `challengeReportingEnabled` field. After opt-in, new enrollments atomically enqueue a join in the history archive; newly earned configured badge days enqueue milestones alongside progress. Turning sharing off cancels sending immediately and durably clears unsent events while preserving records, progress, and badges. Enabling/re-enabling never backfills or resumes earlier enrollments. Only future joins get `reportsActivity = true`. Pending events in a pre-consent archive are not sent; enabling clears that old queue. The durable queue sends only after a successful save, accepts only a matching receipt, and persists acknowledgment. Foreground retries reuse the same payload; backgrounding cancels sending. UI tests always inject a fake sender. Preserve the outbox during ordinary history/progress edits; clear it only for the explicit consent transitions above. Never send tests to production.
 
 `POST /v1/challenge-events` atomically inserts a dedup record and updates counters in separate protected event/metric tables. Milestones require a matching join/declared badge day. The writer has bounded write/check permissions with `ReturnValues = NONE`. Reports use an independent Scan-only aggregate role behind the existing owner JWT/group gate; no raw enrollment IDs are returned. Counts are client-reported enrollments, not unique people or verified exercise. Do not add name/email/device IDs or log event content. Workout settings discloses reporting; the challenge preview omits that paragraph at the user's request.
 
@@ -123,6 +123,18 @@ Reporting and step time deployed successfully to both production stacks on 2026-
 Keep **all three** dashboard contexts (`dashboardTable`, `challengeTable`, `metricsTable`) on deployments after rollout, obtaining names from actual public stack outputs. Omitting a context disables/removes its feature. Events have no TTL because delayed retries must remain deduplicated. Only new app installations/updates can emit activity; deploying AWS alone does not update phones.
 
 ## Building and checking the app
+
+### App Store preparation
+
+See [release/README.md](release/README.md) for listing copy, privacy inventory, review notes, physical acceptance checks, and release validation. Candidate **1.1 (3)** is free with no purchases or subscriptions. Personal distribution signing/App Store Connect/TestFlight/review remain separate from the existing organization-signed development install. Never infer the signing team from the certificate display-name suffix.
+
+`release/app-information.json` is the canonical privacy/support content. `scripts/generate_app_information.py` generates `Tempo/Core/AppInformation.swift` and an optional static site. Native Settings has minimal copy with offline Privacy/Help screens and an explicit activity-sharing toggle. Keep **Help shape Tempo** first. Notification warnings appear only for actionable system settings (quiet delivery, disabled Sounds/Lock Screen, Scheduled Summary); Silent Mode and Focus cannot be read directly by the app.
+
+Both targets bundle `PrivacyInfo.xcprivacy`. The app declares its own UserDefaults (`CA92.1`) and timer elapsed-time APIs (`35F9.1`); the widget declares no independent collection/access. Keep declarations aligned with source and the inventory in `release/PRIVACY.md`. Shared generator settings set the matching version/build and `ITSAppUsesNonExemptEncryption = NO` for the current system HTTPS/hash usage. `scripts/check_release.py --archive PATH` checks packaging but is not Apple validation.
+
+Store screenshots use `-ui-testing -app-store-fixture` only in DEBUG, isolated storage, and fake network senders. Never pass those flags to a normal phone. `scripts/export_store_screenshots.py` exports the five named full-resolution captures and their hash/dimension manifest. Real support contact configuration and generated contact-bearing HTML stay under Git-ignored `release/private/` and `release/site/`; use reserved example addresses for shared visual previews and never put real addresses into logs or commits. Publishing the site and entering its HTTPS URLs in App Store Connect are explicit release steps.
+
+### Local builds and tests
 
 Use Xcode with a current iOS SDK and Swift 6 tooling for the package tests. The latest verified development build was version **1.1**, build **2**. Change shared build settings in the generator so the app and extension stay consistent.
 
@@ -178,6 +190,8 @@ xcrun devicectl device process launch --device "$TEMPO_DEVICE_ID" com.yograo.tem
 ```
 
 Bundle identifiers are `com.yograo.tempo` and `com.yograo.tempo.activity`. Configure the intended Apple team for both targets. The original machine had an organization development identity available; that is not evidence of a personal Tempo developer membership. Do not hardcode its signing identity or silently change teams for distribution/App Attest. Preserve the user's existing app data when updating.
+
+Read the signing team from the certificate's organizational-unit (`OU`) field or a matching provisioning profile's `TeamIdentifier`. The parenthesized identifier in an `Apple Development` identity's display name can differ from its team ID; do not copy it into `DEVELOPMENT_TEAM`. Match the profile's developer certificate to an available signing identity and verify that the intended phone is provisioned. A paired iPhone can be installed over Wi-Fi; device discovery may initially report disconnected until a device-info call establishes the connection.
 
 ## Backend contract and security
 
@@ -309,3 +323,11 @@ The error alarm currently has no notification subscription. Configure budgets/no
 Keep changes reviewable, preserve user work, and update docs with behavior changes. Run appropriate checks once; repeat them for changes, failures, or unresolved concerns rather than as a ritual. Use reserved test email domains such as `example.com` or `.test`. Some workstation Git privacy hooks treat uppercase or malformed synthetic domains differently; use documented allowed test values rather than disabling checks or committing real contact details.
 
 For stacked PRs, merge the parent first and retarget the child to `main` before merging it. Preserve commit ancestry when a child depends on its parent's branch. Check the actual PR state and head SHA before merging, and honor repository checks/reviews. Once merged, fast-forward the main checkout and verify the combined code. Prior feature work is recorded in PRs #1 (workout features), #2 (backend), and #3 (request form); their old branches are not the source of truth for future work.
+
+## Public site and release preparation (2026-12-17)
+
+Candidate **1.1 (3)** includes minimal Settings, offline privacy/support, notification-readiness warnings and explicit default-off challenge sharing. Consent applies only to future joins; opt-out cancels sending and durably clears the queue while preserving progress. The user confirmed the updated development app opens normally; private before/after checks verified data preservation. Personal distribution membership is still pending. See `release/README.md` and `release/VALIDATION.md`.
+
+Public app information is at https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/tempo/index.html; `/tempo` redirects there. The owner dashboard remains at `/`. `backend/PUBLIC_SITE.md` describes the website Lambda, binary assets, bounded MP4 range requests and NoEcho contact parameter. Preserve all three live table contexts. A public App Store URL is configurable but empty until a real listing exists. Never commit/print the private support contact. Backend builds require Python 3.9+ and bundle `release/web/`, shared information text and reviewed iPhone screenshots. The website generator does not modify native source; the project generator refreshes native information separately. CSS/preview script/video use content-hash URL versions.
+
+Validation: 102 core tests in Debug and Release, 35 distinct iPhone UI scenarios across the full run and corrected reruns, seven selected iPad scenarios, and one additional synthetic preview-recording scenario. Ten App Store screenshots were exported and inspected. The final unsigned archive passes local packaging checks; these are not App Store validation. The backend now passes 146 tests/synthesis; the public site deployment preserves existing data/auth resource identities. See the release validation document for exact evidence and browser/physical-device limits.

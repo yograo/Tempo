@@ -105,7 +105,7 @@ private struct RoutineCard: View {
                     .background(TempoTheme.ink.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 4) {
                     Text(routine.name).font(.system(.headline, design: .rounded))
-                    Text("\(routine.exerciseCount) \(routine.exerciseCount == 1 ? "exercise" : "exercises") · \(routine.steps.count - routine.exerciseCount) rest intervals")
+                    Text("\(routine.exerciseCount) \(routine.exerciseCount == 1 ? "exercise" : "exercises") · \(routine.steps.count - routine.exerciseCount) \(routine.steps.count - routine.exerciseCount == 1 ? "rest interval" : "rest intervals")")
                         .font(.caption).foregroundStyle(TempoTheme.muted)
                 }
                 Spacer(minLength: 0)

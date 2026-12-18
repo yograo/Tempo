@@ -48,7 +48,7 @@ final class SpokenCueFiles {
         // Bound the cache; never remove files used by this workout's pending alerts.
         let used = Set(result.values)
         try? await io.run { [directory] in
-            let cached = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            let cached = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
             let old = cached.filter { $0.lastPathComponent.hasPrefix("tempo-") && !used.contains($0.lastPathComponent) }
             if old.count > 128 {
                 for url in old { try? FileManager.default.removeItem(at: url) }

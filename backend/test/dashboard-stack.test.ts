@@ -39,6 +39,21 @@ test("exercise artwork GET route targets the website integration, without a publ
   assert.deepEqual(sprite.Properties.Target, root.Properties.Target);
   assert.equal(routes.some(r => r.Properties.RouteKey === "ANY /{proxy+}"), false);
 });
+test("public information routes share only the website integration and keep contact out of outputs", () => {
+  const routes = Object.values(template.findResources("AWS::ApiGatewayV2::Route")) as any[];
+  const root = routes.find(r => r.Properties.RouteKey === "GET /");
+  for (const path of ["/tempo", "/tempo/index.html", "/tempo/privacy.html", "/tempo/support.html", "/tempo/style.css", "/tempo/assets/{asset}"]) {
+    const route = routes.find(r => r.Properties.RouteKey === `GET ${path}`);
+    assert.ok(route, path);
+    assert.equal(route.Properties.AuthorizationType, "NONE");
+    assert.deepEqual(route.Properties.Target, root.Properties.Target);
+  }
+  const json = template.toJSON();
+  assert.equal(json.Parameters.PublicSupportContact.NoEcho, true);
+  assert.equal(json.Parameters.PublicAppStoreURL.Default, "");
+  assert.doesNotMatch(JSON.stringify(json.Outputs), /PublicSupportContact/);
+  assert.ok(json.Outputs.PublicSiteUrl);
+});
 test("only the admin function can scan and update, and both runtime roles have a boundary", () => {
   const statements = Object.values(template.findResources("AWS::IAM::Policy")).flatMap((r: any) => r.Properties.PolicyDocument.Statement);
   const data = statements.filter((s: any) => JSON.stringify(s.Action).includes("dynamodb:"));

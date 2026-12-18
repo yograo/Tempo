@@ -5,11 +5,21 @@ on:
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
+      - 'release/app-information.json'
+      - 'release/web/**'
+      - 'release/screenshots/iphone/**'
+      - 'scripts/generate_app_information.py'
+      - 'Tempo/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png'
   push:
     branches: [main]
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
+      - 'release/app-information.json'
+      - 'release/web/**'
+      - 'release/screenshots/iphone/**'
+      - 'scripts/generate_app_information.py'
+      - 'Tempo/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png'
 
 permissions:
   contents: read

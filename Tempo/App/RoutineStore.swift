@@ -15,7 +15,11 @@ final class RoutineStore {
     init() {
         let base = URL.applicationSupportDirectory
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
         let testing = args.contains("-ui-testing")
+        #else
+        let testing = false
+        #endif
         file = RoutineFileStore(url: base.appendingPathComponent(testing ? "TempoUITests/routines.json" : "Tempo/routines.json"))
         resetForTesting = testing && !args.contains("-preserve-routines")
     }
@@ -27,6 +31,13 @@ final class RoutineStore {
             do {
                 routines = try await io.run { [file, resetForTesting] in
                     if resetForTesting { try? FileManager.default.removeItem(at: file.url) }
+                    #if DEBUG
+                    if resetForTesting && ProcessInfo.processInfo.arguments.contains("-app-store-fixture") {
+                        let previews = ReleasePreviewFixtures.routines
+                        try file.save(previews)
+                        return previews
+                    }
+                    #endif
                     if let saved = try file.load() { return saved }
                     let initial = [Routine.starter]
                     try file.save(initial)

@@ -20,7 +20,7 @@ struct WorkoutSettingsView: View {
                 NavigationLink { FeatureRequestView() } label: {
                     Label("Request a feature", systemImage: "lightbulb")
                 }.accessibilityIdentifier("request-feature")
-            } header: { Text("Help shape Tempo") }
+            } header: { Text("Help shape CueFit") }
             Section {
                 Toggle("Spoken cues", isOn: $speechEnabled).accessibilityIdentifier("spoken-cues-setting")
             } header: { Text("Audio") }
@@ -40,7 +40,7 @@ struct WorkoutSettingsView: View {
                     }
                 }
             } header: { Text("Inactivity reminder") } footer: {
-                Text("One reminder. Opening Tempo resets it.")
+                Text("One reminder. Opening CueFit resets it.")
             }
             Section {
                 Button(authorization == .notDetermined ? "Enable interval alerts" : "Notification settings") {
@@ -89,7 +89,7 @@ struct WorkoutSettingsView: View {
                 NavigationLink { AppInformationView(document: AppInformation.support) } label: {
                     Label("Help and support", systemImage: "questionmark.circle")
                 }.accessibilityIdentifier("help-support")
-            } header: { Text("About Tempo") }
+            } header: { Text("About CueFit") }
         }
         .listSectionSpacing(16).scrollContentBackground(.hidden).tempoBackground().foregroundStyle(TempoTheme.ink)
         .navigationTitle("Workout settings").navigationBarTitleDisplayMode(.inline)

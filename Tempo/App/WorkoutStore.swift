@@ -67,7 +67,7 @@ final class WorkoutStore {
             }
         } catch {
             loadFailed = true
-            errorMessage = "Your workout history couldn’t be opened. The saved file has been preserved. Close and reopen Tempo to try again."
+            errorMessage = "Your workout history couldn’t be opened. The saved file has been preserved. Close and reopen CueFit to try again."
         }
         #if DEBUG
         if testing && args.contains("-app-store-fixture") && !args.contains("-preserve-routines") && !loadFailed {
@@ -288,7 +288,7 @@ final class WorkoutStore {
             errorMessage = nil
             return true
         } catch {
-            errorMessage = "Workout history couldn’t be saved. Free some space, then tap Retry. Keep Tempo open until saving succeeds."
+            errorMessage = "Workout history couldn’t be saved. Free some space, then tap Retry. Keep CueFit open until saving succeeds."
             return false
         }
     }

@@ -17,6 +17,6 @@ export function replyLink(row) {
   // Encode the mailbox too: valid local parts may contain ?, #, &, or +.
   // Reject malformed legacy values; never allow them to introduce URI headers.
   if (!row.email || row.email.length > 254 || /[\s\u0000-\u001f\u007f]/.test(row.email) || !/^[^@]+@[^@]+\.[^@]+$/.test(row.email)) return undefined;
-  const subject = `Your Tempo idea: ${row.title}`.replace(/[\u0000-\u001f\u007f]/g, " ");
+  const subject = `Your CueFit idea: ${row.title}`.replace(/[\u0000-\u001f\u007f]/g, " ");
   return `mailto:${encodeURIComponent(row.email)}?subject=${encodeURIComponent(subject)}`;
 }

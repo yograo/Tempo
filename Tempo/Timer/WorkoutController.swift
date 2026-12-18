@@ -241,7 +241,7 @@ final class WorkoutController: Identifiable {
             var messages: [String] = []
             if alerts.unavailable { messages.append("Enable notifications in Settings for locked-screen interval alerts.") }
             else if plan.truncated || plan.cues.count > alerts.intervalLimit + 1 {
-                messages.append("Lock Screen alerts cover the next \(alerts.intervalLimit) intervals and the finish. Reopen Tempo to refresh them.")
+                messages.append("Lock Screen alerts cover the next \(alerts.intervalLimit) intervals and the finish. Reopen CueFit to refresh them.")
             }
             else { messages.append("The timer keeps running when your screen locks. Alerts follow Focus and notification settings.") }
             if !alerts.unavailable { messages += NotificationReadiness(settings: settings).issues(expectsSound: soundEnabled) }
@@ -297,7 +297,7 @@ final class WorkoutBackgroundSave {
     private var identifier: UIBackgroundTaskIdentifier = .invalid
 
     init() {
-        identifier = UIApplication.shared.beginBackgroundTask(withName: "Save Tempo data and alerts") { [weak self] in self?.end() }
+        identifier = UIApplication.shared.beginBackgroundTask(withName: "Save CueFit data and alerts") { [weak self] in self?.end() }
     }
 
     func end() {

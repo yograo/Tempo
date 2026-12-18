@@ -2,7 +2,7 @@
 
 ## Review notes to paste after final verification
 
-Tempo is a free exercise timer for iPhone and iPad. No login, purchase, subscription, or reviewer account is required. The private owner website is not part of the app's user sign-in flow and no owner credentials are needed to review Tempo.
+CueFit is a free exercise timer for iPhone and iPad. No login, purchase, subscription, or reviewer account is required. The private owner website is not part of the app's user sign-in flow and no owner credentials are needed to review CueFit.
 
 1. Open **Everyday energy** and start a workout. Preparation lasts six seconds. Pause, resume, skip, and restart are available inside the app. Rotate during a workout to see the landscape layout.
 2. Add or edit a routine to change exercise/rest intervals and illustrations. Routines and workout history work offline.
@@ -33,4 +33,4 @@ The app uses Apple's HTTPS/networking and SHA-256 to name a local generated-audi
 
 ## Name and availability
 
-Proposed name: **Tempo: Workout Timer**. Subtitle: **Intervals, rest & daily goals**. Name availability can only be finalized when the personal App Store Connect record is created. The owner must choose territories and confirm legal seller/copyright information. No changes to development bundle IDs or signing ownership have been made as part of this preparation.
+Proposed name: **CueFit: Workout Timer**. Subtitle: **Intervals, rest & daily goals**. Name availability can only be finalized when the personal App Store Connect record is created. The owner must choose territories and confirm legal seller/copyright information. No changes to development bundle IDs or signing ownership have been made as part of this preparation.

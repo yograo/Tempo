@@ -10,17 +10,17 @@ export function publicSiteHTML(template: string, contact: string | undefined, ap
     } else if (target.protocol !== "https:" || !target.hostname) return undefined;
   } catch { return undefined; }
   let download = '<span class="coming-soon">Coming to the App Store</span>';
-  let availability = '<p>The App Store release is being prepared. Check back here for the download link. Tempo will be free, with no purchases or subscriptions.</p>';
+  let availability = '<p>The App Store release is being prepared. Check back here for the download link. CueFit will be free, with no purchases or subscriptions.</p>';
   if (appStoreURL) {
     try {
       const url = new URL(appStoreURL);
       if (/[\u0000-\u0020\u007f<>"']/.test(appStoreURL) || url.protocol !== "https:" || url.hostname !== "apps.apple.com" || url.port || url.username || url.password ||
           !/^\/(?:[a-z]{2}\/)?app\/(?:[^/]+\/)?id[1-9][0-9]*\/?$/i.test(url.pathname)) return undefined;
       download = `<a class="button" href="${escapeHTML(appStoreURL)}">Download on the App Store</a>`;
-      availability = '<p>Tempo is free on the App Store, with no purchases or subscriptions.</p>';
+      availability = '<p>CueFit is free on the App Store, with no purchases or subscriptions.</p>';
     } catch { return undefined; }
   }
-  return template.replaceAll("{{CONTACT}}", `<p><a class="contact" href="${escapeHTML(contact)}">Contact Tempo’s developer</a></p>`)
+  return template.replaceAll("{{CONTACT}}", `<p><a class="contact" href="${escapeHTML(contact)}">Contact CueFit’s developer</a></p>`)
     .replaceAll("{{DOWNLOAD}}", download).replaceAll("{{AVAILABILITY}}", availability);
 }
 

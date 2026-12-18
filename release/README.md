@@ -1,10 +1,10 @@
-# Tempo App Store preparation
+# CueFit App Store preparation
 
-This folder is the release handoff. The app is free, with no purchases, subscriptions, or advertising. The current candidate is **1.1 (3)**. Personal Apple Developer enrollment, App Store Connect registration, distribution signing, TestFlight upload, and App Review remain separate future actions.
+This folder is the release handoff. The app is free, with no purchases, subscriptions, or advertising. The current candidate is **CueFit 1.1 (4)**. Personal Apple Developer enrollment, App Store Connect registration, distribution signing, TestFlight upload, and App Review remain separate future actions.
 
 ## Prepared materials
 
-- [`metadata.en-US.json`](metadata.en-US.json): name/subtitle candidates, description, keywords, pricing, and version. Name availability is not reserved or verified.
+- [`metadata.en-US.json`](metadata.en-US.json): chosen name and subtitle, description, keywords, pricing, and version. The chosen name is CueFit: Workout Timer. A quick US App Store search found no obvious matching name; App Store Connect availability and trademarks remain unverified.
 - [`app-information.json`](app-information.json): shared privacy policy and support text. It generates the native offline screens and static website.
 - [`PRIVACY.md`](PRIVACY.md): data inventory, manifest rationale, and App Store privacy-answer draft.
 - [`REVIEW_NOTES.md`](REVIEW_NOTES.md): review instructions and age-rating/export answers to enter later.

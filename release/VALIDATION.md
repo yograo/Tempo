@@ -1,5 +1,25 @@
 # Release preparation validation — 2026-12-17
 
+## CueFit rename — 1.1 (4), 2026-12-17
+
+The chosen public name is **CueFit**, with listing **CueFit: Workout Timer**. Display names, library/workout wordmarks, Live Activity, notifications, settings, errors, shared privacy/support text, public website and owner dashboard use the new name. App and extension bundle IDs, local storage paths, preferences, notification identifiers, URL scheme, AWS resources and existing website URLs remain unchanged. No data migration is needed.
+
+- **102 core tests passed** (`/tmp/cuefit-core.log`).
+- **Four distinct iPhone UI scenarios and two iPad scenarios passed.** These cover store captures, Settings/privacy/support, iPhone accessibility text and the website recording. The screenshot scenario was repeated after the final workout wordmark edit. Results: `/tmp/cuefit-iphone.xcresult`, `/tmp/cuefit-iphone-final.xcresult`, `/tmp/cuefit-ipad-final.xcresult`, `/tmp/cuefit-web-preview-ui.xcresult`.
+- All ten store captures were re-exported and inspected, along with [Settings](../design/cuefit-release-settings.png) and [large-text support](../design/cuefit-release-support-large-text.png). The real app recording was refreshed: 30.375 seconds, H.264, 660 × 1434, 24 fps, 567,813 bytes. Representative frames show navigation, preparation, countdown, pause/resume and challenge progress with CueFit branding.
+- **146 backend tests and synthesis passed** with the final media (`/tmp/cuefit-backend-final.log`). PNG references now have content hashes, alongside the existing stylesheet/script/video versions, to refresh cached branding.
+- The unsigned Release archive `/tmp/CueFit-final-1.1-4.xcarchive` passes `scripts/check_release.py`, including the new display-name and stable-bundle-ID checks. This is local packaging validation, not distribution signing or Apple's upload validation.
+
+The first iPhone run passed all assertions but stalled collecting verbose simulator diagnostics. Only that post-test diagnostic process was stopped; Xcode then finalized a successful result bundle. Final screenshot and iPad runs completed normally. The video run disabled verbose diagnostics. Existing XCTest/SDK warnings remain a simulator limitation.
+
+This pass did not install a new physical-device build. The last user-confirmed installation remains 1.1 (3). Personal developer enrollment, name reservation in App Store Connect, distribution signing, TestFlight, and App Review remain pending. A quick US App Store search found no obvious matching CueFit name; it does not reserve the name or establish trademark clearance.
+
+The CueFit website and owner shell are deployed at the existing URLs. The reviewed CloudFormation diff changed only the website Lambda code. Both stacks are `UPDATE_COMPLETE`; all 101 pre-existing physical resource IDs match. **57 read-only live checks passed**, including branding, exact image/video bytes, Safari media ranges, private contact configuration, admin authorization and the unchanged two-plan catalog. Logs: `/tmp/cuefit-public-site-diff.log`, `/tmp/cuefit-public-site-deploy.log`, `/tmp/cuefit-live-checks.json`, `/tmp/cuefit-resource-verification.json`.
+
+Visually inspected the deployed [public homepage](../design/cuefit-public-site.png) and [owner sign-in shell](../design/cuefit-owner-sign-in.png). Static desktop browser captures show the renamed wordmarks and poster. They do not establish autoplay or mobile browser interaction; preview behavior is unchanged and the new recording's frames and deployed bytes were checked. No real owner records were opened. Artifact receipts remain in ignored `release/private/cuefit-browser-evidence.md`.
+
+## Previous Tempo 1.1 (3) preparation
+
 Candidate: **Tempo 1.1 (3)**, free with no purchases or subscriptions. Prepared on `release/app-store-preparation`. Git integration is separate from the completed AWS deployment and development installation. App Store upload and distribution signing have not occurred.
 
 ## App checks

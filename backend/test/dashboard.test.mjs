@@ -45,7 +45,7 @@ test("pagination deduplicates IDs without overwriting a newer local revision", (
 });
 test("reply links cannot inject URI query headers or unsafe protocols", () => {
   const href = replyLink({ email: "hello?bcc=other@example.com", title: "Idea\r\nBcc: injected@example.com" });
-  assert.equal(href, "mailto:hello%3Fbcc%3Dother%40example.com?subject=Your%20Tempo%20idea%3A%20Idea%20%20Bcc%3A%20injected%40example.com");
+  assert.equal(href, "mailto:hello%3Fbcc%3Dother%40example.com?subject=Your%20CueFit%20idea%3A%20Idea%20%20Bcc%3A%20injected%40example.com");
   assert.equal(replyLink({ email: "hello\r\n@example.com", title: "Idea" }), undefined);
   assert.equal(replyLink({ title: "Legacy" }), undefined);
 });

@@ -5,7 +5,7 @@
       "file": "store-01-library.png",
       "width": 1320,
       "height": 2868,
-      "sha256": "0f3e76b1a4dff8bdba3d74a8d09f3faa3078c92f21299df39219601fe3176443",
+      "sha256": "9dfa8da897afe0547dd20c7f9f24f560c2df3aab4c0ecd8d7040dbfa3ca18a42",
       "data": "synthetic"
     },
     {
@@ -19,7 +19,7 @@
       "file": "store-03-workout.png",
       "width": 1320,
       "height": 2868,
-      "sha256": "60507e0ffe7724baee79cde407d1bdc980abd6dfdf534cf0be516328b896fd5c",
+      "sha256": "71d67f099130bf1416b817d617046ac6708f35c08c8e8167455ff2e8e370eb82",
       "data": "synthetic"
     },
     {
@@ -33,7 +33,7 @@
       "file": "store-05-history.png",
       "width": 1320,
       "height": 2868,
-      "sha256": "22c60aa94b2920704dee1e63e500d74ec87e6fefa39caaa481742834b9cab519",
+      "sha256": "4316b044d0c2bb7d2160bdf4932be28dd166e06cbae79d904deaea6ffad2de84",
       "data": "synthetic"
     }
   ]

@@ -45,7 +45,7 @@ final class RoutineStore {
                 }
             } catch {
                 loadFailed = true
-                errorMessage = "Your routines couldn’t be opened. Your saved file has been kept safe. Close and reopen Tempo to try again."
+                errorMessage = "Your routines couldn’t be opened. Your saved file has been kept safe. Close and reopen CueFit to try again."
             }
         }
         loadTask = task
@@ -89,7 +89,7 @@ final class RoutineStore {
 
     private func persist(_ updated: [Routine]) async -> Bool {
         guard !loadFailed else {
-            errorMessage = "Saving is unavailable until your existing routines can be read. Close and reopen Tempo to try again."
+            errorMessage = "Saving is unavailable until your existing routines can be read. Close and reopen CueFit to try again."
             return false
         }
         do {

@@ -5,7 +5,7 @@ final class NotificationReadinessTests: XCTestCase {
     func testPermissionDenialTakesPriorityOverUnavailableSubsettings() {
         let status = NotificationReadiness(authorized: false, soundsEnabled: false, lockScreenEnabled: false, scheduledSummary: true)
         XCTAssertEqual(status.issues().count, 1)
-        XCTAssertTrue(status.issues()[0].contains("Allow Tempo notifications"))
+        XCTAssertTrue(status.issues()[0].contains("Allow CueFit notifications"))
     }
 
     func testQuietSoundAndSummaryProblemsRemainVisibleTogether() {

@@ -1,6 +1,10 @@
-# Tempo: guide for coding agents
+# CueFit: guide for coding agents
 
 Last reviewed: 2026-12-17. This file covers the iOS app and its deployed feature-request backend. Keep it current when changing architecture, API contracts, or deployment procedures. Use the checked-out source and live stack outputs to verify details that may have changed.
+
+## Brand and identity
+
+The public app name is **CueFit**, with listing **CueFit: Workout Timer**, starting with version **1.1 (4)**. Tempo is the legacy/internal name. Keep existing bundle IDs, `Tempo/` data paths, preferences, notification identifiers, URL schemes, Xcode targets, AWS stack/resource identities, Cognito groups and published `/tempo/` URLs unchanged. The rename is presentation-only and must preserve saved data, existing sign-in and links. Shared help/privacy text comes from `release/app-information.json`; update sources and regenerate rather than editing generated Swift.
 
 ## Start here
 
@@ -21,7 +25,7 @@ Tempo is a native SwiftUI exercise timer for iPhone and iPad, targeting iOS 17+.
 - Spoken cues are on by default, can be disabled in Workout settings, and fall back to tones. Rest-start cues include the next exercise name, looking past consecutive rests and omitting the preview after the final exercise. Foreground speech and generated notification speech use the same routine-aware cue. Muting also silences scheduled workout alerts.
 - The timer continues across backgrounding and locking by reconciling deadlines when execution resumes. Do not replace this with decrementing a counter every second or silent audio to keep the process alive.
 - History records finished and early-ended workouts, actual active workout time, and skipped intervals. Active time includes rest but excludes preparation, pauses, and skipped time. Completion is recorded once, including recovery after termination.
-- **Help shape Tempo** is the first section in **Workout settings**, above Audio. It opens **Request a feature**.
+- **Help shape CueFit** is the first section in **Workout settings**, above Audio. It opens **Request a feature**.
 - The request form requires a title, details, and a reply email. Email was explicitly requested as mandatory; do not make it optional without a new product decision.
 - Email is used for replies about the request. Ownership is not verified. Sending email is currently manual; there is no newsletter, SES integration, or automatic notification service.
 
@@ -128,7 +132,7 @@ Keep **all three** dashboard contexts (`dashboardTable`, `challengeTable`, `metr
 
 See [release/README.md](release/README.md) for listing copy, privacy inventory, review notes, physical acceptance checks, and release validation. Candidate **1.1 (3)** is free with no purchases or subscriptions. Personal distribution signing/App Store Connect/TestFlight/review remain separate from the existing organization-signed development install. Never infer the signing team from the certificate display-name suffix.
 
-`release/app-information.json` is the canonical privacy/support content. `scripts/generate_app_information.py` generates `Tempo/Core/AppInformation.swift` and an optional static site. Native Settings has minimal copy with offline Privacy/Help screens and an explicit activity-sharing toggle. Keep **Help shape Tempo** first. Notification warnings appear only for actionable system settings (quiet delivery, disabled Sounds/Lock Screen, Scheduled Summary); Silent Mode and Focus cannot be read directly by the app.
+`release/app-information.json` is the canonical privacy/support content. `scripts/generate_app_information.py` generates `Tempo/Core/AppInformation.swift` and an optional static site. Native Settings has minimal copy with offline Privacy/Help screens and an explicit activity-sharing toggle. Keep **Help shape CueFit** first. Notification warnings appear only for actionable system settings (quiet delivery, disabled Sounds/Lock Screen, Scheduled Summary); Silent Mode and Focus cannot be read directly by the app.
 
 Both targets bundle `PrivacyInfo.xcprivacy`. The app declares its own UserDefaults (`CA92.1`) and timer elapsed-time APIs (`35F9.1`); the widget declares no independent collection/access. Keep declarations aligned with source and the inventory in `release/PRIVACY.md`. Shared generator settings set the matching version/build and `ITSAppUsesNonExemptEncryption = NO` for the current system HTTPS/hash usage. `scripts/check_release.py --archive PATH` checks packaging but is not Apple validation.
 
@@ -331,3 +335,10 @@ Candidate **1.1 (3)** includes minimal Settings, offline privacy/support, notifi
 Public app information is at https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/tempo/index.html; `/tempo` redirects there. The owner dashboard remains at `/`. `backend/PUBLIC_SITE.md` describes the website Lambda, binary assets, bounded MP4 range requests and NoEcho contact parameter. Preserve all three live table contexts. A public App Store URL is configurable but empty until a real listing exists. Never commit/print the private support contact. Backend builds require Python 3.9+ and bundle `release/web/`, shared information text and reviewed iPhone screenshots. The website generator does not modify native source; the project generator refreshes native information separately. CSS/preview script/video use content-hash URL versions.
 
 Validation: 102 core tests in Debug and Release, 35 distinct iPhone UI scenarios across the full run and corrected reruns, seven selected iPad scenarios, and one additional synthetic preview-recording scenario. Ten App Store screenshots were exported and inspected. The final unsigned archive passes local packaging checks; these are not App Store validation. The backend now passes 146 tests/synthesis; the public site deployment preserves existing data/auth resource identities. See the release validation document for exact evidence and browser/physical-device limits.
+
+
+## CueFit rename (2026-12-17)
+
+Candidate **CueFit 1.1 (4)** updates visible app/extension text, notifications, website/dashboard, metadata, screenshots and the real-app preview. Preserve all legacy internal identities listed at the top of this guide. PNG website references now use content-hash query versions as well. Validation: 102 core tests, four distinct iPhone scenarios, two iPad scenarios, 146 backend tests/synthesis, and an unsigned Release archive with display-name/stable-bundle-ID checks. See `release/VALIDATION.md` for details. No new physical-device installation occurred in this pass; the last confirmed phone build remains 1.1 (3).
+
+The CueFit website and owner shell are deployed at the existing URLs. The reviewed update changes only website Lambda code; both production stacks are UPDATE_COMPLETE and all 101 existing physical resource identities are preserved. 57 read-only live checks passed. Public homepage and owner sign-in desktop captures were inspected. See release validation for the static-browser verification limits.

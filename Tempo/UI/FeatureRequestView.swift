@@ -15,7 +15,7 @@ struct FeatureRequestView: View {
                 Form {
                     Section {
                         VStack(alignment: .leading, spacing: 6) {
-                            Label("What would make Tempo better?", systemImage: "lightbulb")
+                            Label("What would make CueFit better?", systemImage: "lightbulb")
                                 .font(.system(.headline, design: .rounded))
                             Text("Share an idea, a small improvement, or something you wish you could do.")
                                 .font(.footnote).foregroundStyle(TempoTheme.muted)
@@ -76,7 +76,7 @@ struct FeatureRequestView: View {
                         }.disabled(!composer.canSend).accessibilityIdentifier("send-feature-request")
                             .listRowBackground(composer.canSend ? TempoTheme.lime : .white)
                     } footer: {
-                        Text("Your request and email address are sent privately to Tempo’s developer. They aren’t shown to other users. A draft stays on this device until sent or discarded. Sending requires an internet connection.")
+                        Text("Your request and email address are sent privately to CueFit’s developer. They aren’t shown to other users. A draft stays on this device until sent or discarded. Sending requires an internet connection.")
                     }
                 }.listSectionSpacing(16).scrollDismissesKeyboard(.interactively).scrollContentBackground(.hidden)
             }
@@ -109,7 +109,7 @@ struct FeatureRequestView: View {
                     .padding(14).background(TempoTheme.lime, in: RoundedRectangle(cornerRadius: 20))
                 Text("Request received").font(.system(.title2, design: .rounded, weight: .semibold))
                     .accessibilityIdentifier("feature-request-received")
-                Text("Thanks for helping shape Tempo.").font(.subheadline)
+                Text("Thanks for helping shape CueFit.").font(.subheadline)
                 if let email = composer.draft.pending?.email {
                     Text("If we have an update about your request, we can reply to \(email).")
                         .foregroundStyle(TempoTheme.muted)

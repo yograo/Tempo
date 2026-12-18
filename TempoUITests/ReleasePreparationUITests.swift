@@ -40,7 +40,7 @@ final class ReleasePreparationUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let support = app.buttons["help-support"]
         reveal(support, in: app); support.tap()
-        XCTAssertTrue(app.navigationBars["Tempo support"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["CueFit support"].waitForExistence(timeout: 5))
         capture("release-support")
     }
 
@@ -49,7 +49,7 @@ final class ReleasePreparationUITests: XCTestCase {
         app.buttons["workout-settings"].tap()
         let support = app.buttons["help-support"]
         reveal(support, in: app); support.tap()
-        XCTAssertTrue(app.navigationBars["Tempo support"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars["CueFit support"].waitForExistence(timeout: 5))
         capture("release-support-large-text")
         let contact = app.buttons["contact-developer"]
         reveal(contact, in: app); contact.tap()

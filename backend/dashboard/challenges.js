@@ -252,7 +252,7 @@ export function createChallengeWorkspace({ api, notice }) {
       dirty = true; input = renderPreview();
       if (!input || !currentForm.reportValidity()) return;
     }
-    if (action === "publish" && !confirm("Publish this schedule to the Tempo app? Existing enrollments keep their saved plan.")) return;
+    if (action === "publish" && !confirm("Publish this schedule to the CueFit app? Existing enrollments keep their saved plan.")) return;
     if (action === "unpublish" && !confirm("Hide this challenge from Explore? Joined challenges and badges are preserved. Unsaved edits will be discarded.")) return;
     const id = selected ?? `challenge-${crypto.randomUUID()}`;
     const current = generation; setBusy(true); notice("");

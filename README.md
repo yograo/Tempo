@@ -1,4 +1,6 @@
-# Tempo
+# CueFit
+
+CueFit was previously called Tempo. The Xcode project, bundle identifiers, local storage paths, AWS resources and published URLs retain their existing names so updates preserve saved data and links.
 
 AI contributors: read [AGENTS.md](AGENTS.md) for architecture, verification, deployment, and operational context.
 
@@ -27,7 +29,7 @@ The app uses compact headings, cards, forms and challenge calendars so more cont
 - Explore backend-managed daily challenges and add a wall-sit or plank plan to your routines. The initial 30-day plans grow from 10 seconds to one minute, with the last 10 days at one minute.
 - Follow a fixed calendar: completed and missed days stay visible, and missing a day never resets progress. Earn independent badges for completing days 1, 10, 20, and 30.
 - Choose an optional daily challenge reminder. Joined plans, progress, and badges remain available offline.
-- Enable **Workout settings → Inactivity reminder → After 3 days away** for one reminder after 72 hours without opening Tempo. Returning resets it; turning it off cancels it. The notification is scheduled on the device and can arrive while the app is closed.
+- Enable **Workout settings → Inactivity reminder → After 3 days away** for one reminder after 72 hours without opening CueFit. Returning resets it; turning it off cancels it. The notification is scheduled on the device and can arrive while the app is closed.
 - Save any number of routines locally; no app-imposed routine limit.
 - Add named exercises and rest intervals, each lasting 1 second to 59 minutes, 59 seconds.
 - Choose from 60 icons: 48 original exercise illustrations and 12 activity symbols. Browse Core, Legs, Upper body, Cardio & full body, Mobility & yoga, or Activities; search exercise names and common terms such as “abs,” “dumbbell,” or “pull-up.” Solid silhouettes and rounded limbs match the activity icons. App, workout, history and Live Activity artwork works offline. [View the complete library](EXERCISE_ICONS.md) or [preview all 48 exercise icons](design/exercise-icons.png).
@@ -41,27 +43,27 @@ The app uses compact headings, cards, forms and challenge calendars so more cont
 - Workouts support portrait and both landscape orientations. Portrait stacks a large timer above the controls; landscape places them side by side. Rotate at any point without resetting or pausing the timer. Exiting returns to portrait.
 - Hear spoken exercise names and durations, countdowns, and completion. When rest starts, the cue also announces the next exercise so you can prepare; this applies to foreground speech and spoken Lock Screen alerts. Turn spoken cues off in **Workout settings** for the original tones, or toggle voice during a workout.
 - See workout history with date, actual workout time, skipped intervals, and finished/ended-early status. The weekly summary includes rest time and excludes preparation, pauses, and skipped time.
-- Keep the workout running when you lock the screen or switch apps. A Live Activity shows the overall time left on the Lock Screen and Dynamic Island; tap it to return to Tempo.
-- Restore an unfinished workout after relaunch. If it finished while Tempo was suspended, its history entry is saved once when you reopen the app.
+- Keep the workout running when you lock the screen or switch apps. A Live Activity shows the overall time left on the Lock Screen and Dynamic Island; tap it to return to CueFit.
+- Restore an unfinished workout after relaunch. If it finished while CueFit was suspended, its history entry is saved once when you reopen the app.
 - Mute sounds during a workout. Step changes and completion also provide haptics on supported hardware.
 - Keep the screen awake while the timer runs.
 - Send an idea from **Workout settings → Request a feature**, with a required reply email. Requests are private to the developer; email is used only to respond about the request.
 
 **Feature requests:** The form accepts a 3–120-character title and 10–4,000-character description, counted as Unicode code points to match the API. A reply email is required, supports common ASCII addresses and plus addressing, and is limited to 254 characters. The form explains what is sent before submission. Email ownership is not verified, and collecting an address does not subscribe the user or send an automatic email.
 
-Drafts are stored in the app's private Application Support folder, excluded from backup, and protected on iOS. Before sending, Tempo saves an immutable payload and a random request ID. A failed or uncertain request can be retried with that same ID, including after relaunch; fields stay locked until receipt is confirmed or the user explicitly discards the saved copy. Discarding a local copy does not retract an already received request. A confirmed receipt clears the saved draft. Networking uses an ephemeral session and does not follow redirects or log request contents. The endpoint is public and has no client secret.
+Drafts are stored in the app's private Application Support folder, excluded from backup, and protected on iOS. Before sending, CueFit saves an immutable payload and a random request ID. A failed or uncertain request can be retried with that same ID, including after relaunch; fields stay locked until receipt is confirmed or the user explicitly discards the saved copy. Discarding a local copy does not retract an already received request. A confirmed receipt clears the saved draft. Networking uses an ephemeral session and does not follow redirects or log request contents. The endpoint is public and has no client secret.
 
-**Lock Screen alerts:** Open **Workout settings → Enable interval alerts** before starting a workout. Tempo prepares short speech sound files, then asks iOS to deliver interval and completion notifications even while the app is suspended. With spoken cues off (or if a speech file cannot be generated), notifications use tones. Foreground countdowns use the device’s media volume; locked-screen notifications follow silent mode, Focus, and notification sound settings. Muting a workout also silences its scheduled alerts.
+**Lock Screen alerts:** Open **Workout settings → Enable interval alerts** before starting a workout. CueFit prepares short speech sound files, then asks iOS to deliver interval and completion notifications even while the app is suspended. With spoken cues off (or if a speech file cannot be generated), notifications use tones. Foreground countdowns use the device’s media volume; locked-screen notifications follow silent mode, Focus, and notification sound settings. Muting a workout also silences its scheduled alerts.
 
-The Live Activity displays the **overall workout countdown**, including preparation, rather than a potentially stale current interval. Pause and skip controls are in the app. At zero, reopen Tempo to finalize the completion display and save history. Live Activities require permission in iOS Settings and can stay active for up to eight hours. Workouts still keep time when Live Activities or notifications are disabled.
+The Live Activity displays the **overall workout countdown**, including preparation, rather than a potentially stale current interval. Pause and skip controls are in the app. At zero, reopen CueFit to finalize the completion display and save history. Live Activities require permission in iOS Settings and can stay active for up to eight hours. Workouts still keep time when Live Activities or notifications are disabled.
 
-For long routines, the system notification limit means Tempo schedules up to 63 interval alerts plus completion. Daily challenge reminders share that limit; up to 30 reminders leave 33 interval alerts plus completion. An enabled inactivity reminder uses one additional slot. Reopening Tempo refreshes the schedule. Notifications may be delayed or suppressed by iOS settings; they are not precision alarms. No silent background audio, server, or background execution entitlement is used to keep the app awake. The timer reconciles continuous-clock deadlines when execution resumes; a saved checkpoint allows recovery after process termination. Foreground audio interruptions pause the workout when delivered to the active app.
+For long routines, the system notification limit means CueFit schedules up to 63 interval alerts plus completion. Daily challenge reminders share that limit; up to 30 reminders leave 33 interval alerts plus completion. An enabled inactivity reminder uses one additional slot. Reopening CueFit refreshes the schedule. Notifications may be delayed or suppressed by iOS settings; they are not precision alarms. No silent background audio, server, or background execution entitlement is used to keep the app awake. The timer reconciles continuous-clock deadlines when execution resumes; a saved checkpoint allows recovery after process termination. Foreground audio interruptions pause the workout when delivered to the active app.
 
 Routines are saved atomically in the app’s Application Support directory. Deleting all routines leaves an empty library; the starter routine is added only on first launch. If an existing save cannot be read, the app preserves it and reports the problem instead of replacing it.
 
 ## Responsiveness and storage
 
-Tempo loads and saves routines, workout history, request drafts and the challenge cache off the UI thread. Saves stay ordered, and editors wait for successful storage before closing. The app waits for local data to load at startup and drains pending writes when it moves into the background. UI updates and timer controls stay on the main actor; audio-file work runs separately. Network requests use asynchronous URLSession APIs, with reporting and feature requests saved locally before sending.
+CueFit loads and saves routines, workout history, request drafts and the challenge cache off the UI thread. Saves stay ordered, and editors wait for successful storage before closing. The app waits for local data to load at startup and drains pending writes when it moves into the background. UI updates and timer controls stay on the main actor; audio-file work runs separately. Network requests use asynchronous URLSession APIs, with reporting and feature requests saved locally before sending.
 
 ## Verification
 
@@ -107,7 +109,7 @@ The catalog and owner Challenges section are deployed in Ohio (2026-12-06). The 
 
 ## Feature-request backend
 
-The [backend](backend/README.md) implements a public `POST /v1/feature-requests` API on AWS. App users submit requests with a reply email; reviewing stored requests requires your AWS identity or an authorized owner login in the optional [web dashboard](backend/DASHBOARD.md). It includes AWS CDK infrastructure, validation and permission tests, deployment instructions, and a live smoke test. The iOS submission form is available under Workout settings → Help shape Tempo → Request a feature.
+The [backend](backend/README.md) implements a public `POST /v1/feature-requests` API on AWS. App users submit requests with a reply email; reviewing stored requests requires your AWS identity or an authorized owner login in the optional [web dashboard](backend/DASHBOARD.md). It includes AWS CDK infrastructure, validation and permission tests, deployment instructions, and a live smoke test. The iOS submission form is available under Workout settings → Help shape CueFit → Request a feature.
 
 Optional **Share challenge activity** in Workout settings defaults off. When enabled, new enrollments and earned milestone days are reported using a random ID per enrollment, without names or email addresses. Offline events retry durably without duplicate counts. Turning sharing off clears unsent events and preserves progress; enabling or re-enabling never backfills existing enrollments. The owner dashboard shows aggregate counts, not unique people or verified exercise. See [reporting architecture and deployment](backend/REPORTING.md).
 

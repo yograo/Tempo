@@ -1,6 +1,8 @@
-# Tempo feature-request API
+# CueFit feature-request API
 
-A public submission endpoint for Tempo users, with a required reply email, backed by API Gateway HTTP API, a Node.js 24 Lambda, and DynamoDB. This folder is independent of the iOS app.
+A public submission endpoint for CueFit users, with a required reply email, backed by API Gateway HTTP API, a Node.js 24 Lambda, and DynamoDB. This folder is independent of the iOS app.
+
+CueFit is the public app name. Existing Tempo AWS resource names, API addresses, authentication configuration and local profile names are retained.
 
 ## API contract
 

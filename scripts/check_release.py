@@ -57,6 +57,8 @@ def check(archive=None):
         require(app.exists(), "Archive has no Tempo.app")
         for name, bundle in [("Tempo", app), ("TempoActivity", app / "PlugIns/TempoActivity.appex")]:
             info = plistlib.loads((bundle / "Info.plist").read_bytes())
+            require(info["CFBundleDisplayName"] == ("CueFit" if name == "Tempo" else "CueFit workout"), f"Display name mismatch in {name}")
+            require(info["CFBundleIdentifier"] == ("com.yograo.tempo" if name == "Tempo" else "com.yograo.tempo.activity"), f"Existing installation identity changed in {name}")
             require(info["CFBundleShortVersionString"] == metadata["version"], f"Version mismatch in {name}")
             require(info["CFBundleVersion"] == metadata["build"], f"Build mismatch in {name}")
             require(info.get("ITSAppUsesNonExemptEncryption") is False, f"Export declaration missing in {name}")

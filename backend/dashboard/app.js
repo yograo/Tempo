@@ -49,7 +49,7 @@ function renderDetail() {
   const row = items.find((r) => r.requestId === selected);
   if (!row) { const empty = node("div", "empty"); empty.append(node("div", "empty-symbol", "↗"), node("h2", "", "A little idea goes a long way."), node("p", "", "Select a request to read the details and decide what’s next.")); detail.append(empty); return; }
   const top = node("div", "detail-top"); top.append(node("span", "detail-eyebrow", "THE IDEA"), badge(row.status));
-  const meta = node("div", "detail-meta"); meta.append(node("span", "", `Received ${date(row.createdAt)}`), node("span", "", `Tempo ${row.appVersion}`));
+  const meta = node("div", "detail-meta"); meta.append(node("span", "", `Received ${date(row.createdAt)}`), node("span", "", `CueFit ${row.appVersion}`));
   const label = node("label", "detail-label", "REQUEST STATUS"); label.htmlFor = "status";
   const form = node("form", "update-form"); const select = node("select"); select.id = "status"; select.disabled = busy;
   for (const [value, title] of Object.entries(statuses)) { const option = node("option", "", title); option.value = value; select.append(option); }
@@ -92,7 +92,7 @@ function render() {
     }); return button;
   }));
   if (!visible.length) { const empty = node("div", "empty"); empty.append(node("h2", "", busy ? "Loading ideas…" : items.length ? "No matching ideas" : hasLoaded ? "A fresh start." : "The inbox is waiting."),
-    node("p", "", items.length ? "Try another search or status filter. You can also load more requests when available." : hasLoaded ? "New feature requests from Tempo will appear here." : "Use Refresh to load requests.")); list.append(empty); }
+    node("p", "", items.length ? "Try another search or status filter. You can also load more requests when available." : hasLoaded ? "New feature requests from CueFit will appear here." : "Use Refresh to load requests.")); list.append(empty); }
   renderDetail();
 }
 async function load(reset = false) {
@@ -136,7 +136,7 @@ async function start() {
   try {
     const response = await fetch("/config.json", { cache: "no-store", credentials: "omit", redirect: "error" });
     if (!response.ok) throw new Error("The dashboard is unavailable. Please reload to try again."); config = await response.json();
-    $("sign-in").textContent = "Sign in to Tempo"; $("sign-in").disabled = false;
+    $("sign-in").textContent = "Sign in to CueFit"; $("sign-in").disabled = false;
     if (config.demo) { await showWorkspace(); return; }
     if (search) {
       const stored = sessionStorage.getItem(transactionKey); sessionStorage.removeItem(transactionKey);

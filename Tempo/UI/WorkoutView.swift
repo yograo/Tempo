@@ -114,7 +114,7 @@ struct WorkoutView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 TempoMark(size: 25, color: TempoTheme.lime)
-                Text("tempo").font(.system(size: 20, weight: .bold, design: .rounded)).tracking(-0.8)
+                Text("CueFit").font(.system(size: 20, weight: .bold, design: .rounded)).tracking(-0.8)
                 if wide { routineLabel.lineLimit(1).padding(.leading, 12) }
                 Spacer(minLength: 8)
                 Button { controller.toggleSpeech() } label: {

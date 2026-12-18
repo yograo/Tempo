@@ -16,7 +16,7 @@ struct TempoLiveActivity: Widget {
                 ExerciseGlyph(symbol: context.attributes.symbol, assetName: context.attributes.iconAssetName, size: 30)
                     .foregroundStyle(lime).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("TEMPO").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(lime)
+                    Text("CUEFIT").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(2).foregroundStyle(lime)
                     Text(context.attributes.routineName).font(.system(.headline, design: .rounded)).lineLimit(2)
                     Text(context.state.isComplete ? "Workout complete" : context.state.isPaused ? "Paused · tap to resume" : context.isStale ? "Time elapsed · tap to open" : "Workout time left")
                         .font(.caption).foregroundStyle(.white.opacity(0.65))
@@ -33,7 +33,7 @@ struct TempoLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label { Text("Tempo") } icon: {
+                    Label { Text("CueFit") } icon: {
                         ExerciseGlyph(symbol: context.attributes.symbol, assetName: context.attributes.iconAssetName, size: 24)
                     }.foregroundStyle(lime)
                 }
@@ -66,7 +66,7 @@ struct TempoLiveActivity: Widget {
         } else if state.isPaused {
             Text(String(format: "%02d:%02d", state.remainingSeconds / 60, state.remainingSeconds % 60))
         } else {
-            // System-rendered dates keep counting down even when Tempo is suspended.
+            // System-rendered dates keep counting down even when CueFit is suspended.
             Text(timerInterval: Date.distantPast...state.endDate, countsDown: true)
                 .monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
         }

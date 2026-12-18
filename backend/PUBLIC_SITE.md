@@ -1,8 +1,10 @@
-# Tempo public website
+# CueFit public website
 
-Tempo's [public app information](https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/tempo/index.html) lives at `/tempo/index.html` on the existing dashboard HTTP API. `/tempo` redirects to that page; the trailing-slash path is not an explicit API route. The owner dashboard remains at `/`; all `/admin/` routes retain their JWT/group checks. The website Lambda has no data-table or Cognito administration permissions.
+CueFit's [public app information](https://yvofsdc4wb.execute-api.us-east-2.amazonaws.com/tempo/index.html) lives at `/tempo/index.html` on the existing dashboard HTTP API. `/tempo` redirects to that page; the trailing-slash path is not an explicit API route. The owner dashboard remains at `/`; all `/admin/` routes retain their JWT/group checks. The website Lambda has no data-table or Cognito administration permissions.
 
 The public site contains app details, five synthetic iPhone screenshots, privacy and support pages. It uses HTML/CSS with a small local preview controller and no cookies, analytics, or submission forms. HTML is served with `no-store` and a restrictive CSP. Allowlisted CSS/JavaScript/PNG/MP4 files may be cached for one hour. PNG and MP4 responses use API Gateway binary/base64 encoding. MP4 requests support bounded single byte ranges for Safari. Unknown files are rejected.
+
+The public name is CueFit. The existing `/tempo/` paths and AWS resource identities remain stable so previously shared links and owner sign-in continue working.
 
 ## Sources and build
 
@@ -44,8 +46,8 @@ The availability check expects the current prelaunch state; update it when enabl
 
 ## Animated app preview
 
-`release/web/app-preview.mp4` is a silent 30.625-second recording of the actual simulator app using synthetic local fixtures. It shows the library, routine, running timer, pause/resume and challenge progress. The optimized H.264 file is 660 × 1434 pixels, 24 fps, about 714 KiB. It loops inline with a Play/Pause control. Reduced-motion or data-saving preferences keep the still poster and defer the video request until Play; autoplay denial also leaves Play available. Hiding the tab pauses playback.
+`release/web/app-preview.mp4` is a silent 30.375-second recording of the actual simulator app using synthetic local fixtures. It shows the library, routine, running timer, pause/resume and challenge progress. The optimized H.264 file is 660 × 1434 pixels, 24 fps, about 555 KiB. It loops inline with a Play/Pause control. Reduced-motion or data-saving preferences keep the still poster and defer the video request until Play; autoplay denial also leaves Play available. Hiding the tab pauses playback.
 
 Capture choreography is `ReleasePreparationUITests/testWebsitePreviewRecording`. Record only the synthetic simulator, between `TEMPO_PREVIEW_READY` and `TEMPO_PREVIEW_DONE`, using `simctl io ... recordVideo --codec=h264`. Compress with ffmpeg, no audio, `fps=24,scale=660:1434`, H.264/CRF 25/yuv420p and `-movflags +faststart`. Inspect representative frames and actual browser playback. Keep the base64-encoded file plus response overhead below Lambda’s synchronous response limit; the bundle test enforces this. A new video only needs a website deployment, not an app update.
 
-Styles, preview JavaScript and video references include content-hash query versions so returning visitors receive changed assets immediately while binaries remain cacheable.
+Styles, preview JavaScript, PNG images and video references include content-hash query versions so returning visitors receive changed assets immediately while binaries remain cacheable.

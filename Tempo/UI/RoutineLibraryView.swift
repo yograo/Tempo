@@ -11,7 +11,7 @@ struct RoutineLibraryView: View {
                 VStack(alignment: .leading, spacing: TempoTheme.sectionSpacing) {
                     HStack(spacing: 9) {
                         TempoMark(size: 26)
-                        Text("tempo").font(.system(size: 24, weight: .bold, design: .rounded)).tracking(-1)
+                        Text("CueFit").font(.system(size: 24, weight: .bold, design: .rounded)).tracking(-1)
                         Spacer()
                         NavigationLink { WorkoutHistoryView() } label: {
                             Image(systemName: "clock.arrow.circlepath").font(.system(size: 20)).frame(width: 44, height: 44)

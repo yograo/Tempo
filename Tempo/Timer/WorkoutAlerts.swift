@@ -60,7 +60,7 @@ final class WorkoutAlerts {
             unavailable = false
             inactivityUnavailable = false
             let otherCount = pending.filter { !$0.identifier.hasPrefix("tempo-") && !$0.identifier.hasPrefix("challenge-") }.count
-            // Reserve at least one slot for workout completion. All Tempo notifications
+            // Reserve at least one slot for workout completion. All CueFit notifications
             // use this serial queue, so reminder changes cannot evict workout alerts.
             let candidates = reminders.filter { $0 > Date() }
             let budget = WorkoutNotificationBudget(otherCount: otherCount, challengeCount: candidates.count, hasInactivity: futureInactivity != nil)
@@ -69,7 +69,7 @@ final class WorkoutAlerts {
                 if budget.inactivityCount == 1 {
                     let content = UNMutableNotificationContent()
                     content.title = "Ready for a little movement?"
-                    content.body = "A few minutes is enough. Open Tempo and pick up a routine when you’re ready."
+                    content.body = "A few minutes is enough. Open CueFit and pick up a routine when you’re ready."
                     content.sound = .default
                     do {
                         try await center.add(UNNotificationRequest(identifier: Self.inactivityIdentifier, content: content,
@@ -93,7 +93,7 @@ final class WorkoutAlerts {
                 guard version == revision else { return }
                 let content = UNMutableNotificationContent()
                 content.title = "A little time for you"
-                content.body = "Your daily challenge is ready in Tempo. Missing a day is okay — come as you are."
+                content.body = "Your daily challenge is ready in CueFit. Missing a day is okay — come as you are."
                 content.sound = .default
                 do {
                     try await center.add(UNNotificationRequest(identifier: "challenge-\(Int(reminder.timeIntervalSince1970))", content: content,
@@ -107,7 +107,7 @@ final class WorkoutAlerts {
                 let interval = date.addingTimeInterval(cue.offset).timeIntervalSinceNow
                 guard interval > 0 else { continue }
                 let content = UNMutableNotificationContent()
-                content.title = cue.isCompletion ? "Tempo · workout complete" : "Tempo · next interval"
+                content.title = cue.isCompletion ? "CueFit · workout complete" : "CueFit · next interval"
                 content.body = cue.text
                 content.threadIdentifier = id.uuidString
                 if sound {

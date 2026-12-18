@@ -36,7 +36,7 @@ final class FeatureRequestComposer {
                 }
             } catch {
                 cannotLoadDraft = true
-                message = "Your saved request couldn’t be opened. It hasn’t been changed. Try reopening Tempo, or discard it to start again."
+                message = "Your saved request couldn’t be opened. It hasn’t been changed. Try reopening CueFit, or discard it to start again."
             }
         }
         loadTask = task

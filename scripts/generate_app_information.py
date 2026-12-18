@@ -65,25 +65,30 @@ def generate_site(output: Path, contact: str | None, runtime_config: bool = Fals
             raise ValueError("Export the reviewed iPhone store screenshots before generating the public website.")
         shutil.copyfile(source, assets / source.name)
     contact_html = ('{{CONTACT}}' if runtime_config else
-                    f'<p><a class="contact" href="{html.escape(contact, quote=True)}">Contact Tempo’s developer</a></p>' if contact else
+                    f'<p><a class="contact" href="{html.escape(contact, quote=True)}">Contact CueFit’s developer</a></p>' if contact else
                     '<p class="draft">Release preview: configure a public support contact before publication.</p>')
     download = ('{{DOWNLOAD}}' if runtime_config else
                 f'<a class="button" href="{html.escape(app_store_url, quote=True)}">Download on the App Store</a>' if app_store_url else
                 '<span class="coming-soon">Coming to the App Store</span>')
     availability = ('{{AVAILABILITY}}' if runtime_config else
-                    '<p>Tempo is free on the App Store, with no purchases or subscriptions.</p>' if app_store_url else
-                    '<p>The App Store release is being prepared. Check back here for the download link. Tempo will be free, with no purchases or subscriptions.</p>')
+                    '<p>CueFit is free on the App Store, with no purchases or subscriptions.</p>' if app_store_url else
+                    '<p>The App Store release is being prepared. Check back here for the download link. CueFit will be free, with no purchases or subscriptions.</p>')
     def page(title, body, legal=False):
         robot = '<meta name="robots" content="noindex">' if not contact and not runtime_config else ''
-        return f'''<!doctype html>
+        rendered = f'''<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{robot}
-<meta name="description" content="Tempo is a free exercise timer for iPhone and iPad. Build routines, hear spoken cues, and follow daily challenges without an account.">
+<meta name="description" content="CueFit is a free exercise timer for iPhone and iPad. Build routines, hear spoken cues, and follow daily challenges without an account.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
-<meta name="referrer" content="no-referrer"><title>{html.escape(title)} · Tempo</title><link rel="icon" href="assets/icon.png"><link rel="stylesheet" href="{stylesheet_href}">{f'<script src="{preview_script}" defer></script>' if not legal else ''}</head>
-<body><nav aria-label="Tempo"><a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="44" height="44">tempo</a><div class="nav-links"><a href="index.html#features">Features</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></div></nav>
+<meta name="referrer" content="no-referrer"><title>{html.escape(title)} · CueFit</title><link rel="icon" href="assets/icon.png"><link rel="stylesheet" href="{stylesheet_href}">{f'<script src="{preview_script}" defer></script>' if not legal else ''}</head>
+<body><nav aria-label="CueFit"><a class="brand" href="index.html"><img src="assets/icon.png" alt="" width="44" height="44">CueFit</a><div class="nav-links"><a href="index.html#features">Features</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a></div></nav>
 <main{' class="legal"' if legal else ''}>{body}</main>
-<footer><span>Tempo for iPhone and iPad. A little time for you.</span><div class="footer-links"><a href="support.html">Support</a><a href="privacy.html">Privacy</a></div></footer></body></html>
+<footer><span>CueFit for iPhone and iPad. A little time for you.</span><div class="footer-links"><a href="support.html">Support</a><a href="privacy.html">Privacy</a></div></footer></body></html>
 '''
+        for asset in sorted(assets.glob("*.png")):
+            source = "assets/" + asset.name
+            version = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
+            rendered = rendered.replace(source, source + "?v=" + version)
+        return rendered
     for key in ("privacy", "support"):
         doc = content[key]
         sections = "".join(f'<section><h2>{html.escape(s["title"])}</h2><p>{html.escape(s["body"])}</p></section>' for s in doc["sections"])

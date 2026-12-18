@@ -73,7 +73,7 @@ for name, folder, is_test in [("Tempo", "Tempo", False), ("TempoActivity", "Temp
     settings = {
         "PRODUCT_BUNDLE_IDENTIFIER": "com.yograo.tempo.uitests" if is_test else "com.yograo.tempo.activity" if is_widget else "com.yograo.tempo",
         "PRODUCT_NAME": "$(TARGET_NAME)", "GENERATE_INFOPLIST_FILE": "YES", "SWIFT_VERSION": "5.0", "SWIFT_STRICT_CONCURRENCY": "complete",
-        "TARGETED_DEVICE_FAMILY": "1,2", "CODE_SIGN_STYLE": "Automatic", "CURRENT_PROJECT_VERSION": "3",
+        "TARGETED_DEVICE_FAMILY": "1,2", "CODE_SIGN_STYLE": "Automatic", "CURRENT_PROJECT_VERSION": "4",
         "MARKETING_VERSION": "1.1", "LD_RUNPATH_SEARCH_PATHS": "$(inherited) @executable_path/Frameworks",
         "INFOPLIST_KEY_ITSAppUsesNonExemptEncryption": "NO",
     }
@@ -85,13 +85,13 @@ for name, folder, is_test in [("Tempo", "Tempo", False), ("TempoActivity", "Temp
     elif is_widget:
         settings.update({"INFOPLIST_FILE": "TempoActivity/Info.plist", "SKIP_INSTALL": "YES",
                          "APPLICATION_EXTENSION_API_ONLY": "YES",
-                         "INFOPLIST_KEY_CFBundleDisplayName": "Tempo workout"})
+                         "INFOPLIST_KEY_CFBundleDisplayName": "CueFit workout"})
     else:
         settings.update({
             "INFOPLIST_FILE": "Tempo/Info.plist",
             "INFOPLIST_KEY_NSSupportsLiveActivities": "YES",
             "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-            "INFOPLIST_KEY_CFBundleDisplayName": "Tempo",
+            "INFOPLIST_KEY_CFBundleDisplayName": "CueFit",
             "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "NO",
             "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
             "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",

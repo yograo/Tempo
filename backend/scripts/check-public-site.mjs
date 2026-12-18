@@ -19,6 +19,7 @@ for (const page of ["", "privacy.html", "support.html"]) {
   check(response.headers.get("cache-control") === "no-store", `HTML caching: ${page || "home"}`);
   check(response.headers.get("content-security-policy")?.includes("default-src 'none'"), `CSP: ${page || "home"}`);
   const body = await response.text();
+  check(body.includes("CueFit") && !/\bTempo\b/i.test(body), `CueFit branding: ${page || "home"}`);
   check(!/\{\{|Release preview/.test(body), `Complete static HTML: ${page || "home"}`);
   const scripts = body.match(/<script[^>]*>[\s\S]*?<\/script>/g) ?? [];
   check(scripts.length === (page ? 0 : 1) && scripts.every(script => /^<script src="assets\/preview\.js\?v=[a-f0-9]{12}" defer><\/script>$/.test(script)), `Only the local preview controller: ${page || "home"}`);

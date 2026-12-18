@@ -16,7 +16,7 @@ struct TempoApp: App {
                 if store.isLoaded && workouts.isLoaded && featureRequests.isLoaded {
                     RoutineLibraryView(store: store)
                 } else {
-                    ProgressView("Opening Tempo…").frame(maxWidth: .infinity, maxHeight: .infinity).tempoBackground()
+                    ProgressView("Opening CueFit…").frame(maxWidth: .infinity, maxHeight: .infinity).tempoBackground()
                 }
             }
                 .environment(workouts)

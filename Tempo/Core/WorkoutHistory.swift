@@ -38,13 +38,26 @@ struct WorkoutArchive: Codable, Sendable {
     var challengeReminder: ChallengeReminderPreference? = nil
     var inactivityReminder: InactivityReminderPreference? = nil
     var pendingChallengeEvents: [ChallengeActivityEvent]? = nil
+    // Absent in older archives: sharing requires a new, explicit opt-in.
+    var challengeReportingEnabled: Bool? = nil
+
+    var sharesChallengeActivity: Bool { challengeReportingEnabled == true }
+
+    mutating func setChallengeReporting(_ enabled: Bool) {
+        guard enabled != sharesChallengeActivity || !enabled else { return }
+        // A new consent period applies only to future joins. Never backfill or
+        // resume older enrollments whose join may have been discarded.
+        for index in challenges?.indices ?? 0..<0 { challenges?[index].reportsActivity = false }
+        pendingChallengeEvents = []
+        challengeReportingEnabled = enabled
+    }
 
     mutating func addChallenge(_ enrollment: ChallengeEnrollment) {
         guard !(challenges ?? []).contains(where: { $0.id == enrollment.id }) else { return }
         var tracked = enrollment
-        tracked.reportsActivity = true
+        tracked.reportsActivity = sharesChallengeActivity
         challenges = (challenges ?? []) + [tracked]
-        enqueue(ChallengeActivityEvent(enrollment: tracked))
+        if sharesChallengeActivity { enqueue(ChallengeActivityEvent(enrollment: tracked)) }
     }
 
     private mutating func enqueue(_ event: ChallengeActivityEvent) {
@@ -58,7 +71,7 @@ struct WorkoutArchive: Codable, Sendable {
         if let index = challenges?.firstIndex(where: { $0.id == record.challengeWorkout?.enrollmentID }) {
             let previousDays = Set(challenges?[index].completions.map(\.day) ?? [])
             challenges?[index].record(record)
-            if let enrollment = challenges?[index], enrollment.reportsActivity == true {
+            if sharesChallengeActivity, let enrollment = challenges?[index], enrollment.reportsActivity == true {
                 for completion in enrollment.completions where !previousDays.contains(completion.day) && enrollment.challenge.badgeDays.contains(completion.day) {
                     enqueue(ChallengeActivityEvent(enrollment: enrollment, completion: completion))
                 }

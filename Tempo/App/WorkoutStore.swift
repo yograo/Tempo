@@ -14,12 +14,17 @@ final class WorkoutStore {
     private var loadTask: Task<Void, Never>?
     private let activitySync: ChallengeActivitySync
     private var activityInForeground = false
+    private var reportingSuppressed = false
 
     init() {
         let manager = FileManager.default
         let base = manager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
         let testing = args.contains("-ui-testing")
+        #else
+        let testing = false
+        #endif
         #if DEBUG
         activitySync = ChallengeActivitySync(sender: testing ? PreviewChallengeActivitySender() : ChallengeActivityClient())
         #else
@@ -40,7 +45,11 @@ final class WorkoutStore {
     private func loadArchive() async {
         defer { isLoaded = true }
         let args = ProcessInfo.processInfo.arguments
+        #if DEBUG
         let testing = args.contains("-ui-testing")
+        #else
+        let testing = false
+        #endif
         do {
             archive = try await io.run { [file] in
                 let manager = FileManager.default
@@ -61,6 +70,10 @@ final class WorkoutStore {
             errorMessage = "Your workout history couldn’t be opened. The saved file has been preserved. Close and reopen Tempo to try again."
         }
         #if DEBUG
+        if testing && args.contains("-app-store-fixture") && !args.contains("-preserve-routines") && !loadFailed {
+            archive = ReleasePreviewFixtures.archive()
+            await persist()
+        }
         if testing && args.contains("-challenge-progress-fixture") && !args.contains("-preserve-routines") && !loadFailed {
             let joinedAt = Calendar.current.date(byAdding: .day, value: -19, to: Date())!
             var enrollment = ChallengeEnrollment(challenge: ChallengeCatalogStore.fixture.challenges[0], now: joinedAt)
@@ -98,6 +111,25 @@ final class WorkoutStore {
     var challenges: [ChallengeEnrollment] { archive.challenges ?? [] }
     var reminderPreference: ChallengeReminderPreference { archive.challengeReminder ?? ChallengeReminderPreference() }
     var inactivityReminderEnabled: Bool { archive.inactivityReminder?.enabled ?? false }
+    var challengeReportingEnabled: Bool { archive.sharesChallengeActivity }
+
+    @discardableResult
+    func setChallengeReporting(enabled: Bool) async -> Bool {
+        guard isLoaded, !loadFailed else { return false }
+        if !enabled {
+            // Stop in-flight work immediately, including while waiting for disk.
+            reportingSuppressed = true
+            activitySync.stop()
+        }
+        return await transactions.enqueue { [self] in
+            var updated = archive
+            updated.setChallengeReporting(enabled)
+            guard await persist(updated) else { return false }
+            reportingSuppressed = !enabled
+            if enabled { syncChallengeActivity() }
+            return true
+        }.value
+    }
 
     private var inactivityDelay: TimeInterval {
         #if DEBUG
@@ -224,11 +256,12 @@ final class WorkoutStore {
     }
 
     private func syncChallengeActivity() {
-        guard isLoaded, activityInForeground, !loadFailed else { return }
+        guard isLoaded, activityInForeground, !loadFailed, archive.sharesChallengeActivity, !reportingSuppressed else { return }
         activitySync.start(next: { [weak self] in
             guard let self else { return nil }
             let result = await self.transactions.enqueue { [self] in
-                guard let event = self.archive.pendingChallengeEvents?.first else { return Result<ChallengeActivityEvent?, Error>.success(nil) }
+                guard self.archive.sharesChallengeActivity, !self.reportingSuppressed,
+                      let event = self.archive.pendingChallengeEvents?.first else { return Result<ChallengeActivityEvent?, Error>.success(nil) }
                 // No network call until the workout, progress and exact event reach disk.
                 guard await self.persist() else { return .failure(CocoaError(.fileWriteUnknown)) }
                 return .success(event)

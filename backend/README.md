@@ -54,7 +54,7 @@ Feature requests have **no public GET, list, update, or delete routes**, no clie
 
 ## Build and test
 
-Requires Node.js 24 and npm. Building, testing, and synthesizing the CloudFormation template don't require AWS credentials:
+Requires Node.js 24, npm, and Python 3.9 or later. Building, testing, and synthesizing the CloudFormation template don't require AWS credentials:
 
 ```sh
 cd backend
@@ -161,3 +161,7 @@ The separate `GET /v1/challenges` route serves only the published challenge docu
 ## Challenge activity reports
 
 See [REPORTING.md](REPORTING.md) for `POST /v1/challenge-events`, atomic deduplication/counters, the owner-only Reports API, privacy, and rollout. Reporting uses separate retained event and aggregate tables. Keep `dashboardTable`, `challengeTable`, and `metricsTable` contexts on dashboard deployments; resolve them from actual public-stack outputs. New activity requires the updated app.
+
+## Public app website
+
+The dashboard stack serves public app details, screenshots, privacy and support at `/tempo/`, while preserving the private owner dashboard at `/`. See [PUBLIC_SITE.md](PUBLIC_SITE.md). Backend builds require Python 3.9+ in addition to Node 24, and include the reviewed iPhone images under `release/screenshots/iphone/`. Public contact and the future App Store URL are configured at deployment, not embedded in source.

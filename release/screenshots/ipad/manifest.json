@@ -1,0 +1,40 @@
+{
+  "family": "ipad",
+  "captures": [
+    {
+      "file": "store-01-library.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "105aff30bd0fb1b49c80f07a067d990531137ebe997d07729b0ee4a70e0d05c6",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-02-routine.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "2c348719b723cd425fedffa2840390404dde3f60d5b5806fee923a4ff5aa02a2",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-03-workout.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "6a9be38a69655dedd3f5c4ff3b63fe2bf6060a9f8b1a51b166152eb06ddd4f65",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-04-challenge.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "fdbb5c2eae429ef8ea824d6c51c8d7f162767b51c407a3ea88bf54dd2e869ff6",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-05-history.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "d06bf4b08ca4bcaa1415ac8977aa74ca52b6bc09f6fe2b9fe6907741da4eed1f",
+      "data": "synthetic"
+    }
+  ]
+}

@@ -420,11 +420,9 @@ final class TempoUITests: XCTestCase {
             let allow = springboard.buttons["Allow"]
             if allow.waitForExistence(timeout: 3) { allow.tap() }
         }
-        for _ in 0..<3 {
-            if app.staticTexts["Interval alerts enabled"].exists { break }
-            app.swipeUp()
-        }
-        XCTAssertTrue(app.staticTexts["Interval alerts enabled"].waitForExistence(timeout: 5))
+        let configured = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Notification settings"), object: alertSettings)
+        XCTAssertEqual(XCTWaiter.wait(for: [configured], timeout: 5), .completed)
+        XCTAssertFalse(app.staticTexts["Alerts are off. Your timer still continues when locked."].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         openRoutine(app, named: "Everyday energy")
         app.buttons["start-routine"].tap()

@@ -3,6 +3,17 @@ import Foundation
 enum WorkoutCues {
     static let completion = "Workout complete. Well done!"
 
+    /// Rest previews use the full routine, including exercises beyond the alert limit.
+    static func step(at index: Int, in routine: Routine) -> String {
+        let current = routine.steps[index]
+        let announcement = step(current)
+        guard current.kind == .rest,
+              let next = routine.steps.dropFirst(index + 1).first(where: { $0.kind == .exercise }) else {
+            return announcement
+        }
+        return "\(announcement) Up next: \(String(next.displayName.prefix(80)))."
+    }
+
     static func step(_ step: RoutineStep) -> String {
         let name = String(step.displayName.prefix(80))
         let duration = step.seconds
@@ -42,7 +53,7 @@ struct WorkoutAlertPlan {
         var result: [Cue] = []
         for index in nextIndex..<timeline.routine.steps.count {
             let step = timeline.routine.steps[index]
-            result.append(Cue(key: "step-\(index)", offset: offset, text: WorkoutCues.step(step), isCompletion: false))
+            result.append(Cue(key: "step-\(index)", offset: offset, text: WorkoutCues.step(at: index, in: timeline.routine), isCompletion: false))
             offset += Double(step.seconds)
         }
         let completion = Cue(key: "complete", offset: offset, text: WorkoutCues.completion, isCompletion: true)

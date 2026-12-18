@@ -74,8 +74,16 @@ final class RobustnessUITests: XCTestCase {
         let earned = app.descendants(matching: .any).matching(identifier: "badge-10-earned").firstMatch
         XCTAssertTrue(earned.waitForExistence(timeout: 5))
         let stop = app.buttons["Stop this challenge"]
-        for _ in 0..<6 where !stop.isHittable { app.swipeUp() }
-        XCTAssertTrue(stop.isHittable); stop.tap(); app.buttons["Stop challenge"].tap()
+        let start = app.buttons["start-challenge"]
+        for _ in 0..<6 {
+            if stop.isHittable && stop.frame.maxY < start.frame.minY { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(stop.isHittable)
+        XCTAssertLessThan(stop.frame.maxY, start.frame.minY)
+        stop.tap()
+        XCTAssertTrue(app.buttons["Stop challenge"].waitForExistence(timeout: 3))
+        app.buttons["Stop challenge"].tap()
         let stopped = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in !app.buttons["start-challenge"].exists }, object: app)
         XCTAssertEqual(XCTWaiter.wait(for: [stopped], timeout: 3), .completed)
         for _ in 0..<6 where !earned.isHittable { app.swipeDown() }

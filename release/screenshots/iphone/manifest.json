@@ -1,0 +1,40 @@
+{
+  "family": "iphone",
+  "captures": [
+    {
+      "file": "store-01-library.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "0f3e76b1a4dff8bdba3d74a8d09f3faa3078c92f21299df39219601fe3176443",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-02-routine.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "81498edb9cc019b6e77036291a8ca97b896ae2d88fb1eb9aea8c3bea184b03bc",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-03-workout.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "60507e0ffe7724baee79cde407d1bdc980abd6dfdf534cf0be516328b896fd5c",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-04-challenge.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "bc76861c6f909e273d605df8c05616bd2e440c07e2d24db0efe0a61add81a404",
+      "data": "synthetic"
+    },
+    {
+      "file": "store-05-history.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "22c60aa94b2920704dee1e63e500d74ec87e6fefa39caaa481742834b9cab519",
+      "data": "synthetic"
+    }
+  ]
+}

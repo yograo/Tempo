@@ -14,3 +14,5 @@ backend/cdk.context.json
 backend/cdk-outputs*.json
 backend/.env
 backend/.env.*
+release/site/
+release/private/

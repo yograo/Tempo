@@ -66,7 +66,9 @@ final class WorkoutController: Identifiable {
         let settings = await UNUserNotificationCenter.current().notificationSettings()
         // Never hold a running, restored workout while rebuilding notification audio.
         if timeline.state == .ready && speechEnabled && (settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional) {
-            let phrases = Array(timeline.routine.steps.prefix(63)).map(WorkoutCues.step) + [WorkoutCues.completion]
+            let phrases = timeline.routine.steps.indices.prefix(63).map {
+                WorkoutCues.step(at: $0, in: timeline.routine)
+            } + [WorkoutCues.completion]
             attemptedPhrases.formUnion(phrases)
             files = await cueFiles.prepare(phrases)
         }
@@ -220,7 +222,7 @@ final class WorkoutController: Identifiable {
 
     private func announceCurrentStep() {
         guard foreground, soundEnabled, speechEnabled else { return }
-        if let step = timeline.currentStep { speech.speak(WorkoutCues.step(step)) }
+        if timeline.currentStep != nil { speech.speak(WorkoutCues.step(at: timeline.stepIndex, in: timeline.routine)) }
         else if timeline.isPreparing { speech.speak("Get ready.") }
     }
 
@@ -235,12 +237,14 @@ final class WorkoutController: Identifiable {
         Task {
             await alerts.flush()
             await liveActivity.flush()
+            let settings = await UNUserNotificationCenter.current().notificationSettings()
             var messages: [String] = []
             if alerts.unavailable { messages.append("Enable notifications in Settings for locked-screen interval alerts.") }
             else if plan.truncated || plan.cues.count > alerts.intervalLimit + 1 {
                 messages.append("Lock Screen alerts cover the next \(alerts.intervalLimit) intervals and the finish. Reopen Tempo to refresh them.")
             }
             else { messages.append("The timer keeps running when your screen locks. Alerts follow Focus and notification settings.") }
+            if !alerts.unavailable { messages += NotificationReadiness(settings: settings).issues(expectsSound: soundEnabled) }
             if liveActivity.unavailable { messages.append("The Lock Screen countdown is unavailable. Check Live Activities in Settings.") }
             lockScreenMessage = messages.joined(separator: " ")
         }

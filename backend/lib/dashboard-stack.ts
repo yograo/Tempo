@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { CfnOutput, DefaultStackSynthesizer, Duration, PermissionsBoundary, RemovalPolicy, Stack, type IStackSynthesizer, type StackProps } from "aws-cdk-lib";
+import { CfnOutput, CfnParameter, DefaultStackSynthesizer, Duration, PermissionsBoundary, RemovalPolicy, Stack, type IStackSynthesizer, type StackProps } from "aws-cdk-lib";
 import * as apigateway from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpJwtAuthorizer } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
 import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
@@ -83,14 +83,24 @@ export class DashboardStack extends Stack {
       api.addRoutes({ path: "/admin/challenge-reports", methods: [apigateway.HttpMethod.GET],
         integration: new HttpLambdaIntegration("ChallengeReportsIntegration", reports), authorizer, authorizationScopes: ["openid"] });
     }
+    // Parameters preserve their previous values on later CDK deployments. Keep
+    // contact details out of source, outputs, and deployment logs.
+    const publicContact = new CfnParameter(this, "PublicSupportContact", { type: "String", default: "", noEcho: true,
+      description: "Public mailto address or HTTPS support contact URL. Required for /tempo pages." });
+    const appStoreURL = new CfnParameter(this, "PublicAppStoreURL", { type: "String", default: "",
+      description: "Real https://apps.apple.com listing URL. Empty keeps the public site in coming-soon mode." });
     // Separate function with NO DynamoDB/Cognito permissions serves public assets.
     const site = new lambda.Function(this, "Website", { ...functionProps("Website", "site-lambda"),
-      environment: { AUTH_ORIGIN: domain.baseUrl(), CLIENT_ID: client.userPoolClientId, CHALLENGES_ENABLED: String(!!props.challengeTableName), REPORTING_ENABLED: String(!!props.metricsTableName) }, description: "Static owner dashboard shell. No access to request data or user administration." });
+      environment: { AUTH_ORIGIN: domain.baseUrl(), CLIENT_ID: client.userPoolClientId, CHALLENGES_ENABLED: String(!!props.challengeTableName), REPORTING_ENABLED: String(!!props.metricsTableName),
+        PUBLIC_SUPPORT_CONTACT: publicContact.valueAsString, PUBLIC_APP_STORE_URL: appStoreURL.valueAsString },
+      description: "Public Tempo information and owner dashboard shell. No access to request data or user administration." });
     const siteIntegration = new HttpLambdaIntegration("WebsiteIntegration", site);
-    for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/style.css", "/config.json", "/exercise-icons.svg", "/icons/{icon}"]) {
+    for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/style.css", "/config.json", "/exercise-icons.svg", "/icons/{icon}",
+      "/tempo", "/tempo/index.html", "/tempo/privacy.html", "/tempo/support.html", "/tempo/style.css", "/tempo/assets/{asset}"]) {
       api.addRoutes({ path, methods: [apigateway.HttpMethod.GET], integration: siteIntegration });
     }
     new CfnOutput(this, "DashboardUrl", { value: `${api.apiEndpoint}/` });
+    new CfnOutput(this, "PublicSiteUrl", { value: `${api.apiEndpoint}/tempo/index.html` });
     new CfnOutput(this, "UserPoolId", { value: pool.userPoolId });
     new CfnOutput(this, "UserPoolClientId", { value: client.userPoolClientId });
     new CfnOutput(this, "AuthOrigin", { value: domain.baseUrl() });

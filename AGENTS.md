@@ -130,7 +130,7 @@ Keep **all three** dashboard contexts (`dashboardTable`, `challengeTable`, `metr
 
 ### App Store preparation
 
-See [release/README.md](release/README.md) for listing copy, privacy inventory, review notes, physical acceptance checks, and release validation. Candidate **1.1 (3)** is free with no purchases or subscriptions. Personal distribution signing/App Store Connect/TestFlight/review remain separate from the existing organization-signed development install. Never infer the signing team from the certificate display-name suffix.
+See [release/README.md](release/README.md) for listing copy, privacy inventory, review notes, physical acceptance checks, and release validation. Candidate **CueFit 1.1 (4)** is free with no purchases or subscriptions. Personal distribution signing/App Store Connect/TestFlight/review remain separate from the existing organization-signed development install. Never infer the signing team from the certificate display-name suffix.
 
 `release/app-information.json` is the canonical privacy/support content. `scripts/generate_app_information.py` generates `Tempo/Core/AppInformation.swift` and an optional static site. Native Settings has minimal copy with offline Privacy/Help screens and an explicit activity-sharing toggle. Keep **Help shape CueFit** first. Notification warnings appear only for actionable system settings (quiet delivery, disabled Sounds/Lock Screen, Scheduled Summary); Silent Mode and Focus cannot be read directly by the app.
 
@@ -140,7 +140,7 @@ Store screenshots use `-ui-testing -app-store-fixture` only in DEBUG, isolated s
 
 ### Local builds and tests
 
-Use Xcode with a current iOS SDK and Swift 6 tooling for the package tests. The latest verified development build was version **1.1**, build **2**. Change shared build settings in the generator so the app and extension stay consistent.
+Use Xcode with a current iOS SDK and Swift 6 tooling for the package tests. The latest verified development build is **CueFit 1.1 (4)**, installed and launched on the physical iPhone over Wi-Fi. Change shared build settings in the generator so the app and extension stay consistent.
 
 ```sh
 # Run from the repository root.
@@ -339,6 +339,6 @@ Validation: 102 core tests in Debug and Release, 35 distinct iPhone UI scenarios
 
 ## CueFit rename (2026-12-17)
 
-Candidate **CueFit 1.1 (4)** updates visible app/extension text, notifications, website/dashboard, metadata, screenshots and the real-app preview. Preserve all legacy internal identities listed at the top of this guide. PNG website references now use content-hash query versions as well. Validation: 102 core tests, four distinct iPhone scenarios, two iPad scenarios, 146 backend tests/synthesis, and an unsigned Release archive with display-name/stable-bundle-ID checks. See `release/VALIDATION.md` for details. No new physical-device installation occurred in this pass; the last confirmed phone build remains 1.1 (3).
+Candidate **CueFit 1.1 (4)** updates visible app/extension text, notifications, website/dashboard, metadata, screenshots and the real-app preview. Preserve all legacy internal identities listed at the top of this guide. PNG website references now use content-hash query versions as well. Validation: 102 core tests, four distinct iPhone scenarios, two iPad scenarios, 146 backend tests/synthesis, and an unsigned Release archive with display-name/stable-bundle-ID checks. See `release/VALIDATION.md` for details. The subsequent user-requested installation updated the phone to CueFit 1.1 (4) over Wi-Fi. Both signatures, the existing signing identity and device provisioning were verified. Routines and the complete history/challenge archive were byte-for-byte unchanged immediately after installation. Normal launch succeeded without test flags, and the app appeared in the running process list.
 
 The CueFit website and owner shell are deployed at the existing URLs. The reviewed update changes only website Lambda code; both production stacks are UPDATE_COMPLETE and all 101 existing physical resource identities are preserved. 57 read-only live checks passed. Public homepage and owner sign-in desktop captures were inspected. See release validation for the static-browser verification limits.

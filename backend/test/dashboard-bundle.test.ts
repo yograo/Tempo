@@ -13,7 +13,7 @@ test("website bundle serves assets, public configuration and restrictive securit
   process.env.CLIENT_ID = "test-client";
   const site = require("../site-lambda/index.js");
   const get = (rawPath: string) => site.handler({ rawPath, requestContext: { http: { method: "GET" } } });
-  for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/style.css", "/config.json"]) {
+  for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/routines.js", "/routine-model.js", "/style.css", "/config.json"]) {
     const response = await get(path); assert.equal(response.statusCode, 200, path);
     assert.equal(response.headers["cache-control"], "no-store");
     assert.equal(response.headers["referrer-policy"], "no-referrer");

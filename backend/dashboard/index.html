@@ -27,6 +27,7 @@
     <nav id="workspace-nav" class="workspace-nav" aria-label="Owner sections" hidden>
       <button id="requests-tab" type="button" aria-pressed="true">Feature requests</button>
       <button id="challenges-tab" type="button" aria-pressed="false">Challenges</button>
+      <button id="routines-tab" type="button" aria-pressed="false" hidden>Routines</button>
       <button id="reports-tab" type="button" aria-pressed="false" hidden>Reports</button>
     </nav>
     <section id="challenges-workspace" hidden aria-label="Challenge workspace">
@@ -38,6 +39,16 @@
         <section id="challenge-editor" class="detail" aria-label="Challenge editor"></section>
       </div>
       <footer>New habits, without an app update. <span>CueFit · Owner workspace</span></footer>
+    </section>
+    <section id="routines-workspace" hidden aria-label="Routine workspace">
+      <div class="page-heading"><div><span class="eyebrow">READY WHEN YOU ARE.</span><h1>Routines<span class="heading-dot">.</span></h1><p>Build a routine. Preview it. Share it with CueFit.</p></div>
+        <div class="challenge-heading-actions"><button id="routine-refresh" class="secondary">↻ Refresh</button><button id="routine-new" class="primary" disabled>+ New routine</button></div></div>
+      <div class="inbox challenge-workspace">
+        <section class="request-pane" aria-label="Routines"><div class="inbox-title"><h2>Your routines</h2><span id="routine-count" class="muted"></span></div>
+          <p class="scope">Published routines appear in the app’s catalog. Draft changes stay here until you publish them.</p><div id="routine-list" class="request-list"></div></section>
+        <section id="routine-editor" class="detail" aria-label="Routine editor"></section>
+      </div>
+      <footer>New routines, without an app update. <span>CueFit · Owner workspace</span></footer>
     </section>
     <section id="reports-workspace" hidden aria-labelledby="report-title">
       <div class="page-heading"><div><span class="eyebrow">WATCH THE PRACTICE GROW.</span><h1 id="report-title">Challenge reports<span class="heading-dot">.</span></h1><p>Enrollments and earned calendar-day milestones, by challenge version.</p></div><button id="report-refresh" class="secondary">↻ Refresh</button></div>

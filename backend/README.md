@@ -156,6 +156,10 @@ The API starts at **1 request/second with a burst of 5**. DynamoDB uses on-deman
 
 DynamoDB point-in-time recovery and deletion protection are enabled. Stack deletion retains the table and its requests; retained storage/backups can continue to incur charges. Deleting stored user requests is an owner action in AWS, not a public API capability. Keep the table until you explicitly decide to remove its data.
 
+## Public routine catalog
+
+`GET /v1/routines` serves the owner-published routine catalog from its own Lambda and keys in the same protected catalog table. See [ROUTINES.md](ROUTINES.md).
+
 ## Public challenge catalog
 
 The separate `GET /v1/challenges` route serves only the published challenge document from a separate catalog table. See [CHALLENGES.md](CHALLENGES.md) for its schema and how to create, preview, and publish plans from the owner dashboard after the initial deployment, without further deployments or app updates. It never returns feature requests or user progress. The shared API throttle also applies to catalog reads.

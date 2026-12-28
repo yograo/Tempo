@@ -11,6 +11,8 @@ const files: Record<string, [string, string]> = {
   "/reports.js": ["reports.js", "text/javascript; charset=utf-8"],
   "/challenges.js": ["challenges.js", "text/javascript; charset=utf-8"],
   "/challenge-model.js": ["challenge-model.js", "text/javascript; charset=utf-8"],
+  "/routines.js": ["routines.js", "text/javascript; charset=utf-8"],
+  "/routine-model.js": ["routine-model.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
   "/exercise-icons.svg": ["exercise-icons.svg", "image/svg+xml"],
   ...Object.fromEntries(exerciseIcons.map(icon => [`/icons/${icon.id}.svg`, [`icons/${icon.id}.svg`, "image/svg+xml"] as [string, string]])),

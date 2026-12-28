@@ -73,6 +73,22 @@ export class DashboardStack extends Stack {
       api.addRoutes({ path: "/admin/challenges", methods: [apigateway.HttpMethod.GET], integration: challengeIntegration, authorizer, authorizationScopes: ["openid"] });
       api.addRoutes({ path: "/admin/challenges/{challengeId}", methods: [apigateway.HttpMethod.PUT], integration: challengeIntegration, authorizer, authorizationScopes: ["openid"] });
     }
+    if (props.challengeTableName) {
+      // Routines share the catalog table but use their own keys and function.
+      const routineArn = this.formatArn({ service: "dynamodb", resource: "table", resourceName: props.challengeTableName });
+      const routineAdmin = new lambda.Function(this, "RoutineAdmin", {
+        ...functionProps("RoutineAdmin", "routine-admin-lambda"),
+        environment: { ROUTINES_TABLE_NAME: props.challengeTableName },
+        description: "Owner-only routine drafts and atomic catalog publishing. No access to feature requests or challenge documents.",
+      });
+      routineAdmin.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:GetItem"], resources: [routineArn],
+        conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["routines-owner"] } } }));
+      routineAdmin.addToRolePolicy(new iam.PolicyStatement({ actions: ["dynamodb:PutItem"], resources: [routineArn],
+        conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["routines-owner", "routines-published"] } } }));
+      const routineIntegration = new HttpLambdaIntegration("RoutineAdminIntegration", routineAdmin);
+      api.addRoutes({ path: "/admin/routines", methods: [apigateway.HttpMethod.GET], integration: routineIntegration, authorizer, authorizationScopes: ["openid"] });
+      api.addRoutes({ path: "/admin/routines/{routineId}", methods: [apigateway.HttpMethod.PUT], integration: routineIntegration, authorizer, authorizationScopes: ["openid"] });
+    }
     if (props.metricsTableName) {
       const reports = new lambda.Function(this, "ChallengeReports", { ...functionProps("ChallengeReports", "challenge-report-lambda"),
         environment: { CHALLENGE_METRICS_TABLE_NAME: props.metricsTableName },
@@ -95,7 +111,7 @@ export class DashboardStack extends Stack {
         PUBLIC_SUPPORT_CONTACT: publicContact.valueAsString, PUBLIC_APP_STORE_URL: appStoreURL.valueAsString },
       description: "Public Tempo information and owner dashboard shell. No access to request data or user administration." });
     const siteIntegration = new HttpLambdaIntegration("WebsiteIntegration", site);
-    for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/style.css", "/config.json", "/exercise-icons.svg", "/icons/{icon}",
+    for (const path of ["/", "/app.js", "/auth.js", "/model.js", "/challenges.js", "/reports.js", "/challenge-model.js", "/routines.js", "/routine-model.js", "/style.css", "/config.json", "/exercise-icons.svg", "/icons/{icon}",
       "/tempo", "/tempo/index.html", "/tempo/privacy.html", "/tempo/support.html", "/tempo/style.css", "/tempo/assets/{asset}"]) {
       api.addRoutes({ path, methods: [apigateway.HttpMethod.GET], integration: siteIntegration });
     }

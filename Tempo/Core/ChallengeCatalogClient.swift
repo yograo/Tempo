@@ -5,7 +5,8 @@ struct ChallengeCatalogClient {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
     private let transport: Transport
 
-    init(transport: @escaping Transport = { request in
+    /// Shared with the routine catalog: ephemeral, uncached, no redirects.
+    static let defaultTransport: Transport = { request in
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
@@ -15,7 +16,9 @@ struct ChallengeCatalogClient {
         let (data, response) = try await session.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         return (data, response)
-    }) { self.transport = transport }
+    }
+
+    init(transport: @escaping Transport = ChallengeCatalogClient.defaultTransport) { self.transport = transport }
 
     func fetch() async throws -> ChallengeCatalog {
         var request = URLRequest(url: Self.endpoint)

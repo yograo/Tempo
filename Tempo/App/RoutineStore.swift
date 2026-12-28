@@ -73,6 +73,13 @@ final class RoutineStore {
         }.value
     }
 
+    /// Adds an independent copy of a published routine and returns its local ID, or nil if it couldn't be saved.
+    func addFromCatalog(_ definition: RoutineDefinition) async -> UUID? {
+        guard definition.isValid else { return nil }
+        let routine = definition.makeRoutine()
+        return await save(routine) ? routine.id : nil
+    }
+
     func duplicate(_ routine: Routine) async {
         var copy = routine
         copy.id = UUID()

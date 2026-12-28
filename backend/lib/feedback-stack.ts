@@ -55,7 +55,7 @@ export class FeedbackStack extends Stack {
     }));
 
     const api = new apigateway.HttpApi(this, "Api", {
-      description: "Tempo feature submissions and public challenge catalog",
+      description: "Tempo feature submissions and public challenge and routine catalogs",
       createDefaultStage: true,
       // Native iOS clients don't need CORS. Requests never have public read routes.
     });
@@ -92,6 +92,27 @@ export class FeedbackStack extends Stack {
     api.addRoutes({
       path: "/v1/challenges", methods: [apigateway.HttpMethod.GET],
       integration: new HttpLambdaIntegration("ChallengesIntegration", challenges),
+    });
+    const routines = new lambda.Function(this, "Routines", {
+      runtime: lambda.Runtime.NODEJS_24_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: "index.handler",
+      code: lambda.Code.fromAsset(fileURLToPath(new URL("../routines-lambda/", import.meta.url))),
+      memorySize: 128,
+      timeout: Duration.seconds(5),
+      logGroup: new logs.LogGroup(this, "RoutineLogs", {
+        retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY,
+      }),
+      environment: { ROUTINES_TABLE_NAME: challengeTable.tableName },
+      description: "Reads only published routine definitions. No access to drafts, requests, or user data.",
+    });
+    routines.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["dynamodb:GetItem"], resources: [challengeTable.tableArn],
+      conditions: { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["routines-published"] } },
+    }));
+    api.addRoutes({
+      path: "/v1/routines", methods: [apigateway.HttpMethod.GET],
+      integration: new HttpLambdaIntegration("RoutinesIntegration", routines),
     });
     const reportingTable = (id: string, partition: string, sort?: string) => new dynamodb.Table(this, id, {
       partitionKey: { name: partition, type: dynamodb.AttributeType.STRING },
@@ -146,6 +167,7 @@ export class FeedbackStack extends Stack {
 
     new CfnOutput(this, "SubmissionUrl", { value: `${api.apiEndpoint}/v1/feature-requests` });
     new CfnOutput(this, "ChallengesUrl", { value: `${api.apiEndpoint}/v1/challenges` });
+    new CfnOutput(this, "RoutinesUrl", { value: `${api.apiEndpoint}/v1/routines` });
     new CfnOutput(this, "ChallengesTableName", { value: challengeTable.tableName });
     new CfnOutput(this, "ApiUrl", { value: api.apiEndpoint });
     new CfnOutput(this, "RequestsTableName", { value: table.tableName });

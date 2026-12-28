@@ -1,0 +1,17 @@
+{
+  "_comment": "Shared by backend/test/routines.test.ts and Tests/TempoCoreTests/RoutineCatalogTests.swift. Single-line text rule: reject U+0000-U+001F and U+007F only; emoji ZWJ sequences, combining marks and C1 code points are accepted by both.",
+  "cases": [
+    { "name": "plain", "text": "Squats", "valid": true },
+    { "name": "emoji ZWJ sequence", "text": "Runner 🏃‍♀️", "valid": true },
+    { "name": "family emoji", "text": "👨‍👩‍👧", "valid": true },
+    { "name": "combining accent", "text": "Café", "valid": true },
+    { "name": "zero-width space", "text": "Zero​width", "valid": true },
+    { "name": "right-to-left text", "text": "تمرين", "valid": true },
+    { "name": "C1 control", "text": "A\u0085B", "valid": true },
+    { "name": "tab", "text": "A\tB", "valid": false },
+    { "name": "newline", "text": "A\nB", "valid": false },
+    { "name": "carriage return", "text": "A\rB", "valid": false },
+    { "name": "NUL", "text": "A\u0000B", "valid": false },
+    { "name": "DEL", "text": "A\u007fB", "valid": false }
+  ]
+}

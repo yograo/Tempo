@@ -17,11 +17,12 @@ test("the application uses the isolated bootstrap and applies a boundary to its 
 });
 
 test("the public API exposes submissions and only the public challenge catalog", () => {
-  template.resourceCountIs("AWS::ApiGatewayV2::Route", 3);
+  template.resourceCountIs("AWS::ApiGatewayV2::Route", 4);
   template.hasResourceProperties("AWS::ApiGatewayV2::Route", {
     RouteKey: "POST /v1/feature-requests", AuthorizationType: "NONE",
   });
   template.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "GET /v1/challenges", AuthorizationType: "NONE" });
+  template.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: "GET /v1/routines", AuthorizationType: "NONE" });
   template.hasResourceProperties("AWS::ApiGatewayV2::Api", { ProtocolType: "HTTP", CorsConfiguration: Match.absent() });
   template.resourceCountIs("AWS::Lambda::Url", 0);
 });
@@ -30,7 +31,7 @@ test("the Lambda's DynamoDB permission is PutItem on this table only", () => {
   const tables = Object.entries(template.findResources("AWS::DynamoDB::Table")).filter(([, t]) => t.Properties.KeySchema[0].AttributeName === "requestId").map(([id]) => id);
   const functions = Object.values(template.findResources("AWS::Lambda::Function"));
   assert.equal(tables.length, 1);
-  assert.equal(functions.length, 3);
+  assert.equal(functions.length, 4);
   const roleId = functions.find(f => f.Properties.Environment?.Variables?.REQUESTS_TABLE_NAME)!.Properties.Role["Fn::GetAtt"][0];
   const policies = Object.values(template.findResources("AWS::IAM::Policy"))
     .filter((policy) => policy.Properties.Roles?.some((role: { Ref: string }) => role.Ref === roleId));
@@ -98,4 +99,17 @@ test("Lambda has bounded execution and no static AWS credentials", () => {
     Runtime: "nodejs24.x", Architectures: ["arm64"], Timeout: 5, MemorySize: 128,
     Environment: { Variables: { REQUESTS_TABLE_NAME: Match.anyValue() } },
   });
+});
+
+test("the routine catalog role can only read the published routines key", () => {
+  const functions = Object.values(template.findResources("AWS::Lambda::Function"));
+  const routineFunction = functions.find(f => f.Properties.Environment?.Variables?.ROUTINES_TABLE_NAME)!;
+  const roleId = routineFunction.Properties.Role["Fn::GetAtt"][0];
+  const grants = Object.values(template.findResources("AWS::IAM::Policy"))
+    .filter(policy => policy.Properties.Roles?.some((role: { Ref: string }) => role.Ref === roleId))
+    .flatMap(p => p.Properties.PolicyDocument.Statement).filter(s => JSON.stringify(s.Action).includes("dynamodb:"));
+  assert.equal(grants.length, 1);
+  assert.equal(grants[0].Action, "dynamodb:GetItem");
+  assert.deepEqual(grants[0].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["routines-published"] } });
+  template.resourceCountIs("AWS::DynamoDB::Table", 4);
 });

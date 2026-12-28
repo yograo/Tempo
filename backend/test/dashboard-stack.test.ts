@@ -68,7 +68,7 @@ test("challenge publishing imports a separate table and keeps every new route ow
     tableName: "TempoFeatureRequests-test-existing", challengeTableName: "TempoFeatureRequests-test-catalog", stage: "dev",
   }));
   challengeTemplate.resourceCountIs("AWS::DynamoDB::Table", 0);
-  challengeTemplate.resourceCountIs("AWS::Lambda::Function", 3);
+  challengeTemplate.resourceCountIs("AWS::Lambda::Function", 4);
   for (const route of Object.values(challengeTemplate.findResources("AWS::ApiGatewayV2::Route")) as any[]) {
     if (route.Properties.RouteKey.includes("/admin/")) {
       assert.equal(route.Properties.AuthorizationType, "JWT");
@@ -86,4 +86,25 @@ test("challenge publishing imports a separate table and keeps every new route ow
   assert.deepEqual(data[0].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["owner"] } });
   assert.deepEqual(data[1].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["owner", "published"] } });
   for (const f of functions.filter(f => f.Properties.Environment?.Variables?.AUTH_ORIGIN)) assert.equal(f.Properties.Environment.Variables.CHALLENGES_ENABLED, "true");
+});
+
+test("routine publishing is owner-only and limited to its own catalog keys", () => {
+  const template = Template.fromStack(new DashboardStack(new App(), "TempoFeatureRequests-test-RoutinesDashboard", {
+    tableName: "TempoFeatureRequests-test-existing", challengeTableName: "TempoFeatureRequests-test-catalog", stage: "dev",
+  }));
+  for (const key of ["GET /admin/routines", "PUT /admin/routines/{routineId}"]) {
+    template.hasResourceProperties("AWS::ApiGatewayV2::Route", { RouteKey: key, AuthorizationType: "JWT", AuthorizationScopes: ["openid"] });
+  }
+  const functions = Object.values(template.findResources("AWS::Lambda::Function")) as any[];
+  const roleId = functions.find(f => f.Properties.Environment?.Variables?.ROUTINES_TABLE_NAME).Properties.Role["Fn::GetAtt"][0];
+  const data = (Object.values(template.findResources("AWS::IAM::Policy")) as any[])
+    .filter(p => p.Properties.Roles.some((r: any) => r.Ref === roleId))
+    .flatMap(p => p.Properties.PolicyDocument.Statement).filter((s: any) => JSON.stringify(s.Action).includes("dynamodb:"));
+  assert.deepEqual(data.map((s: any) => s.Action), ["dynamodb:GetItem", "dynamodb:PutItem"]);
+  assert.deepEqual(data[0].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["routines-owner"] } });
+  assert.deepEqual(data[1].Condition, { "ForAllValues:StringEquals": { "dynamodb:LeadingKeys": ["routines-owner", "routines-published"] } });
+  for (const statement of data) assert.ok(JSON.stringify(statement.Resource).includes("table/TempoFeatureRequests-test-catalog"));
+  // Without the catalog table, no routine feature or function exists.
+  const plain = Template.fromStack(new DashboardStack(new App(), "TempoFeatureRequests-test-NoRoutines", { tableName: "TempoFeatureRequests-test-existing", stage: "dev" }));
+  assert.equal(Object.values(plain.findResources("AWS::Lambda::Function")).some((f: any) => f.Properties.Environment?.Variables?.ROUTINES_TABLE_NAME), false);
 });

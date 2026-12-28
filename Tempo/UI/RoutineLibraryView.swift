@@ -33,7 +33,9 @@ struct RoutineLibraryView: View {
                         Text("\(store.routines.count)").font(.system(.caption, design: .monospaced, weight: .bold))
                             .padding(.horizontal, 9).padding(.vertical, 5).background(TempoTheme.line, in: Capsule())
                         Spacer()
-                        Image(systemName: "square.stack.3d.up").foregroundStyle(TempoTheme.muted)
+                        NavigationLink { RoutineCatalogView(store: store) } label: {
+                            Text("Browse").font(.subheadline.bold()).frame(minHeight: 44)
+                        }.accessibilityIdentifier("browse-routines")
                     }.padding(.bottom, -8)
 
                     if store.routines.isEmpty {

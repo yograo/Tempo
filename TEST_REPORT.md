@@ -213,3 +213,18 @@ The public name is now CueFit, with App Store listing CueFit: Workout Timer and 
 After the user requested installation, CueFit 1.1 (4) was signed with the existing development identity, installed over Wi-Fi and launched normally without test flags. On-device metadata and the running process list confirmed the update. Private before/after copies verified byte-for-byte preservation of routines and the full history/challenge archive immediately after installation. App Store distribution and name reservation remain pending personal developer enrollment.
 
 The reviewed website-only Lambda update is deployed. Both production stacks are UPDATE_COMPLETE, with all 101 existing physical resources preserved. All 57 read-only live site/API checks passed. The deployed [homepage](design/cuefit-public-site.png) and [owner sign-in shell](design/cuefit-owner-sign-in.png) were visually inspected; static captures do not re-establish autoplay/mobile-browser interaction. No production records were opened or written.
+
+## Routine catalog verification (2026-12-27)
+
+The owner-managed routine catalog adds isolated public/admin handlers and a dashboard editor, plus native browsing and independent local copies. Review fixes preserve disabled step controls across busy-state changes, guard reorder bounds, and align Swift/backend text validation using `Tests/Fixtures/routine-text.json`, including emoji sequences with zero-width joiners.
+
+- `swift test --disable-swift-testing`: **109 tests passed**.
+- `npm run check`: **156 backend tests passed**, including CDK synthesis. `npm audit --omit=dev` found **zero vulnerabilities**.
+- iPhone 17 Pro: **four scenarios passed** (`RoutineCatalogUITests` and `CompactLayoutUITests`), covering browse/add/duplicate-copy messaging, offline failure, compact library/challenge layout, and accessibility navigation.
+- iPad Pro 13-inch (M5): **two scenarios passed** (`RoutineCatalogUITests`), covering browse/add and offline failure. Simulator suites ran sequentially; iPhone and iPad screenshots were inspected.
+- A focused DOM harness verified the routine editor with 1, 3, and 60 steps: boundary controls remain disabled before/after saving, valid moves preserve steps, and the one-step removal and 60-step addition limits remain enforced. This was a local harness, not a browser authentication/publishing test.
+- `git diff --check` passed.
+
+Local logs: `/tmp/cuefit-reverify-core.log`, `/tmp/cuefit-reverify-backend.log`, `/tmp/cuefit-reverify-audit.log`, `/tmp/cuefit-reverify-iphone.log`, and `/tmp/cuefit-reverify-ipad.log`. UI result bundles: `build/Logs/Test/Test-Tempo-2026.12.27_18-19-33--0800.xcresult` (iPhone) and `build/Logs/Test/Test-Tempo-2026.12.27_18-20-57--0800.xcresult` (iPad). These generated files are local and are not committed.
+
+This pass used synthetic fixtures and fake network senders. Production deployment, live API behavior, browser sign-in/publishing, physical-device installation, release archives, and sanitizer suites were not exercised by this verification. The existing physical installation and AWS stacks are separate from Git integration.

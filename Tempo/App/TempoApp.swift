@@ -8,6 +8,7 @@ struct TempoApp: App {
     @State private var workouts = WorkoutStore()
     @State private var featureRequests = FeatureRequestComposer.configured()
     @State private var challenges = ChallengeCatalogStore()
+    @State private var routineCatalog = RoutineCatalogStore()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -22,6 +23,7 @@ struct TempoApp: App {
                 .environment(workouts)
                 .environment(featureRequests)
                 .environment(challenges)
+                .environment(routineCatalog)
                 .tint(TempoTheme.ink)
                 .preferredColorScheme(.light)
                 .task {

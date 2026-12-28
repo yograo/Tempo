@@ -35,6 +35,10 @@ struct Routine: Codable, Equatable, Identifiable, Sendable {
     var steps: [RoutineStep]
     var icon: ExerciseIcon?
     var challengeWorkout: ChallengeWorkout? = nil
+    // Set when copied from the published catalog, so it can be recognized later.
+    // Optional so routines saved before the catalog existed remain readable.
+    var catalogID: String? = nil
+    var catalogRevision: Int? = nil
 
     var selectedIcon: ExerciseIcon {
         get { icon ?? .intervals }

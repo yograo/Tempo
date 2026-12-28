@@ -57,6 +57,7 @@ Local notifications provide interval and completion alerts while the app is susp
 | --- | --- |
 | `Tempo/Core/Challenge*.swift`, `Tempo/App/ChallengeCatalogStore.swift`, `Tempo/UI/Challenge*.swift` | Remote catalog, fixed-calendar enrollments, milestones, reminders, and challenge UI |
 | `backend/src/challenge*.ts`, `backend/dashboard/challenges.js`, `backend/CHALLENGES.md` | Public catalog, separate catalog storage, owner editor and publishing contract |
+| `Tempo/Core/RoutineCatalog*.swift`, `Tempo/App/RoutineCatalogStore.swift`, `Tempo/UI/RoutineCatalogView.swift`, `backend/src/routine*.ts`, `backend/dashboard/routines.js`, `backend/ROUTINES.md` | Owner-published routine catalog: public read, owner editor, browse and copy into the library |
 | `Tempo/Core/BackgroundIO.swift` | Background file worker and ordered asynchronous transactions |
 | `Tempo/Core/InactivityReminder.swift` | Optional 72-hour inactivity reminder state and shared notification-slot allocation |
 | `Tempo/Core/Routine.swift`, `RoutineFileStore.swift` | Routine models, validation, atomic JSON persistence |
@@ -109,6 +110,10 @@ The user chose a **fixed calendar**. Missed days stay incomplete and progression
 Joined definitions are immutable snapshots stored with progress in `Tempo/history.json`, alongside ordinary history. Their timezone is pinned at joining. Full, unskipped workouts must start and finish on the scheduled day. Recovery uses the actual finish deadline. Completion is idempotent, history deletion preserves badges, and stopping preserves progress. Never reset or silently replace unreadable challenge/history data.
 
 After joining, offer an opt-in daily reminder with a time picker. Schedule one aggregate reminder per day, for up to 30 upcoming days, never beyond the challenge end. Refresh on foregrounding, completing, joining, stopping, or changing preferences. Reminders and workout alerts must share the notification budget. UI tests use a debug-only synthetic catalog and isolated history; `-preserve-routines` also preserves challenge progress, and `-challenge-catalog-offline` simulates catalog failure.
+
+### Routine catalog
+
+See [backend/ROUTINES.md](backend/ROUTINES.md). `GET /v1/routines` and the dashboard Routines tab reuse the challenge catalog table under separate keys (`routines-owner`, `routines-published`) with their own scoped Lambdas; do not widen the challenge roles. The app copies a published routine into local `routines.json` as an independent routine (`catalogID`/`catalogRevision` are optional so older saves decode) and never overwrites an existing one. Local verification on 2026-12-27 passed 156 backend tests/synthesis, 109 core tests, four targeted iPhone scenarios and two iPad scenarios, with screenshot inspection and zero runtime audit vulnerabilities. The review fixes preserve dashboard step-control boundaries and align app/backend Unicode validation through a shared fixture. AWS deployment and normal physical-device installation remain pending; Git integration does not perform either. Browser use of the Routines tab is unverified beyond the synthetic preview API and a DOM harness. See [TEST_REPORT.md](TEST_REPORT.md) for run accounting. The public privacy text mentions only the "challenge catalog"; review `release/app-information.json` before shipping.
 
 ### Inactivity reminders
 
